@@ -1,0 +1,92 @@
+name: Verify the in-app payment window (Windows and Linux)
+
+# Owner, 2026-12-01: the direct installs check out WITHIN the app, in a window owned by Keep the Diff showing the hosted Stripe
+# Checkout page. This builds the Windows (WebView2) and Linux (WebKitGTK) helpers from source, runs each against a REAL hosted
+# Checkout page on a real runner, and photographs it. The session is created UNPAID by the app's own public calls; nothing is
+# typed into the page and nothing is ever paid. The photographs are the evidence; read them.
+
+on:
+  workflow_dispatch:
+    inputs:
+      source_ref:
+        description: "Branch or commit sha of keepthediff to build"
+        default: "main"
+      load_seconds:
+        description: "Seconds to let the Stripe page load before each photograph"
+        default: "14"
+
+permissions:
+  contents: read
+
+jobs:
+  windows:
+    runs-on: windows-latest
+    env:
+      SOURCE_REF: ${{ inputs.source_ref }}
+      LOAD_SECONDS: ${{ inputs.load_seconds }}
+    steps:
+      - name: Check out the private source
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7
+        with:
+          repository: none298-dotcom/keepthediff
+          ref: ${{ inputs.source_ref }}
+          ssh-key: ${{ secrets.SOURCE_DEPLOY_KEY }}
+      - name: Check out this repo's own scripts
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7
+        with:
+          path: ci
+      - name: Display the window fits on
+        continue-on-error: true
+        shell: pwsh
+        run: |
+          try { Set-DisplayResolution -Width 1920 -Height 1080 -Force } catch { Write-Host "::warning::Set-DisplayResolution failed: $_" }
+      - name: Build the payment window helper
+        shell: pwsh
+        run: ./android/desktop/windows-checkout/build.ps1 -OutDir "$env:RUNNER_TEMP\checkout-build"
+      - name: Is the WebView2 runtime here
+        shell: pwsh
+        run: |
+          Get-ChildItem "${env:ProgramFiles(x86)}\Microsoft\EdgeWebView\Application" -ErrorAction SilentlyContinue | Select-Object -First 3 | ForEach-Object { Write-Host "WebView2 runtime: $($_.Name)" }
+      - name: Run it against a real Checkout page and photograph it
+        shell: pwsh
+        run: ./ci/scripts/checkout-window-windows.ps1 -Exe "$env:RUNNER_TEMP\checkout-build\checkout\KtdCheckout.exe" -OutDir shots -LoadSeconds ([int]$env:LOAD_SECONDS)
+      - uses: actions/upload-artifact@043fb46d1a93c77aae656e7c1c64a875d1fc6a0a # v7
+        if: always()
+        with:
+          name: checkout-window-windows
+          path: shots/
+
+  linux:
+    runs-on: ubuntu-22.04
+    env:
+      SOURCE_REF: ${{ inputs.source_ref }}
+      LOAD_SECONDS: ${{ inputs.load_seconds }}
+    steps:
+      - name: Check out the private source
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7
+        with:
+          repository: none298-dotcom/keepthediff
+          ref: ${{ inputs.source_ref }}
+          ssh-key: ${{ secrets.SOURCE_DEPLOY_KEY }}
+      - name: Check out this repo's own scripts
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7
+        with:
+          path: ci
+      - name: Libraries, a virtual screen and a window manager
+        run: |
+          sudo apt-get update -qq
+          sudo apt-get install -y -qq build-essential pkg-config libgtk-3-dev libwebkit2gtk-4.1-dev xvfb openbox imagemagick xdotool wmctrl x11-utils python3-gi gir1.2-gtk-3.0 fonts-dejavu fonts-noto-core
+      - name: Build the payment window helper
+        run: |
+          mkdir -p build
+          gcc -O2 -Wall -Wextra -Wno-unused-parameter android/desktop/linux-checkout/ktd-checkout.c $(pkg-config --cflags --libs gtk+-3.0 webkit2gtk-4.1) -o build/ktd-checkout
+          strip build/ktd-checkout; ls -l build/ktd-checkout; ldd build/ktd-checkout | grep -E "webkit|gtk-3|javascriptcore"
+      - name: Run it against a real Checkout page and photograph it
+        env:
+          LIBGL_ALWAYS_SOFTWARE: "1"
+        run: xvfb-run -a -s "-screen 0 1600x1000x24" ci/scripts/checkout-window-linux.sh build/ktd-checkout shots "$LOAD_SECONDS"
+      - uses: actions/upload-artifact@043fb46d1a93c77aae656e7c1c64a875d1fc6a0a # v7
+        if: always()
+        with:
+          name: checkout-window-linux
+          path: shots/
