@@ -97,4 +97,5 @@ exec 4>&-
 wait "$HP"; note "app pipe closed: exit $?"
 
 kill "$STANDIN" 2>/dev/null
+{ echo "--- helper stdout (first run)"; head -60 "$OUT/out.txt"; echo "--- helper stderr (first run)"; grep -v AT-SPI "$OUT/err.txt" | head -80; } >> "$OUT/results.txt"
 note done
