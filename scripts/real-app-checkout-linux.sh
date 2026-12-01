@@ -56,7 +56,7 @@ scenario() {  # <name> <screen> "<timeline: seconds:shot:name or seconds:click:s
 shots() { local o=""; for t in "$@"; do o="$o $t:shot:$(printf %02d "$t")s"; done; echo "$o"; }
 
 STUB="${RUNNER_TEMP:-/tmp}/browser-stub.txt"; rm -f "$STUB"
-scenario before goals "8:shot:goals 9:click:settings 11:shot:settings 12:click:diffs 14:shot:home"
+scenario before goals "8:shot:goals-with-whats-new 9:click:whatsnew 11:shot:goals 12:click:settings 14:shot:settings 15:click:diffs 17:shot:home"
 scenario live premium "$(shots 7 11 16 24)" KTD_CHECKOUT_AUTOSAVE=1
 scenario stall premium "$(shots 7 10 13 17)" KTD_CHECKOUT_AUTOSAVE=1 KTD_CHECKOUT_SIM=stall,fast KTD_CHECKOUT_BROWSER_STUB="$STUB"
 note "browser stub file written: $([ -f "$STUB" ] && echo true || echo false)"

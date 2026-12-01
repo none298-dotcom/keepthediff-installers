@@ -78,7 +78,7 @@ function Shots($times) { $times | ForEach-Object { , @($_, "shot", ("{0:00}s" -f
 $stub = Join-Path $env:RUNNER_TEMP "browser-stub.txt"
 $stub = Join-Path $env:RUNNER_TEMP "browser-stub.txt"
 # BEFORE: the free app, three screens (locked rows, the green button).
-Scenario "before" @{} "goals" (@(,@(8, "shot", "goals")) + @(,@(9, "click", "settings")) + @(,@(11, "shot", "settings")) + @(,@(12, "click", "diffs")) + @(,@(14, "shot", "home")))
+Scenario "before" @{} "goals" (@(,@(8, "shot", "goals-with-whats-new")) + @(,@(9, "click", "whatsnew")) + @(,@(11, "shot", "goals")) + @(,@(12, "click", "settings")) + @(,@(14, "shot", "settings")) + @(,@(15, "click", "diffs")) + @(,@(17, "shot", "home")))
 Scenario "live" @{ KTD_CHECKOUT_AUTOSAVE = "1" } "premium" (Shots @(5, 8, 12, 20))
 if (Test-Path $stub) { Remove-Item $stub }
 Scenario "stall" @{ KTD_CHECKOUT_AUTOSAVE = "1"; KTD_CHECKOUT_SIM = "stall,fast"; KTD_CHECKOUT_BROWSER_STUB = $stub } "premium" (Shots @(5, 7, 10, 14))
