@@ -86,4 +86,6 @@ Note "browser stub file written: $(Test-Path $stub)"
 # PAID (simulated server answer; the email send is the app's real install-link call, to a reserved example.com address).
 $walk = @(Shots @(6, 10, 14, 18, 22, 26, 30, 34, 38, 42, 46, 50)) + @(,@(54, "click", "whatsnew")) + @(,@(56, "shot", "after-home")) + @(,@(57, "click", "settings")) + @(,@(59, "shot", "after-settings")) + @(,@(60, "click", "goals")) + @(,@(62, "shot", "after-goals"))
 Scenario "paid" @{ KTD_CHECKOUT_AUTOSAVE = "1"; KTD_CHECKOUT_SIM = "paid"; KTD_CHECKOUT_PAID_EMAIL = "paid@example.com"; KTD_CHECKOUT_SIGNED_EMAIL = "signed@example.com"; KTD_CHECKOUT_ATTACH = "ok"; KTD_CHECKOUT_SCRIPT = "stars,reviewclose,email=ci-test@example.com,send,close,maybe_later,yes,done" } "premium" $walk
+# Thank you with the paid address only (no signed-in address, no script): the email field should be prefilled from the payment.
+Scenario "paidprefill" @{ KTD_CHECKOUT_AUTOSAVE = "1"; KTD_CHECKOUT_SIM = "paid"; KTD_CHECKOUT_PAID_EMAIL = "paid@example.com" } "premium" (Shots @(8, 12, 16))
 Note "done"

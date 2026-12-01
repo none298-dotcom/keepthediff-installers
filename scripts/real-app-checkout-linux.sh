@@ -62,4 +62,5 @@ scenario stall premium "$(shots 1 2 3 5 8)" KTD_CHECKOUT_AUTOSAVE=1 KTD_CHECKOUT
 note "browser stub file written: $([ -f "$STUB" ] && echo true || echo false)"
 # PAID: the server's answer is simulated; the email send is the app's real install-link call, to a reserved example.com address.
 scenario paid premium "$(shots 8 12 16 20 24 28 32 36 40 44 48 52) 56:click:whatsnew 58:shot:after-home 59:click:settings 61:shot:after-settings 62:click:goals 64:shot:after-goals" KTD_CHECKOUT_AUTOSAVE=1 KTD_CHECKOUT_SIM=paid KTD_CHECKOUT_PAID_EMAIL=paid@example.com KTD_CHECKOUT_SIGNED_EMAIL=signed@example.com KTD_CHECKOUT_ATTACH=ok KTD_CHECKOUT_SCRIPT=stars,reviewclose,email=ci-test@example.com,send,close,maybe_later,yes,done
+scenario paidprefill premium "$(shots 8 12 16)" KTD_CHECKOUT_AUTOSAVE=1 KTD_CHECKOUT_SIM=paid KTD_CHECKOUT_PAID_EMAIL=paid@example.com
 note done
