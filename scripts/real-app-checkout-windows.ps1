@@ -32,7 +32,7 @@ function Shot($name) {
 
 $data = Join-Path $env:RUNNER_TEMP "ktd-data"
 function Reseed {
-  if (Test-Path $data) { Remove-Item $data -Recurse -Force }
+  if (Test-Path $data) { Remove-Item $data -Recurse -Force -ErrorAction SilentlyContinue }
   $dir = Join-Path $data "KeepTheDiff"; New-Item -ItemType Directory -Force -Path $dir | Out-Null
   if ($Seed) { Copy-Item $Seed (Join-Path $dir "state.json") -Force }
 }
@@ -53,6 +53,7 @@ function Click($p, $spot) {
 # $timeline: @(seconds, "shot", name) or @(seconds, "click", spot)
 function Scenario($name, $envs, $screen, $timeline) {
   Note "== scenario $name : env $($envs.Keys -join ', '), screen $screen"
+  $script:data = Join-Path $env:RUNNER_TEMP ("ktd-data-" + $name)   # a fresh folder each time: the last app may still hold the old one
   Reseed
   $saved = @{}
   $envs["LOCALAPPDATA"] = $data
