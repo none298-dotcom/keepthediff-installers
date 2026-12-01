@@ -57,7 +57,16 @@ function Scenario($name, $envs, $screen, $timeline) {
   $saved = @{}
   $envs["LOCALAPPDATA"] = $data
   foreach ($k in $envs.Keys) { $saved[$k] = [Environment]::GetEnvironmentVariable($k); [Environment]::SetEnvironmentVariable($k, $envs[$k]) }
+  $tstart = Get-Date
   $p = Start-Process -FilePath $AppExe -ArgumentList "--screen=$screen", "--size=1100x940" -PassThru
+  # The clock starts when the app's window is up (a cold start takes a few seconds), as on Linux.
+  $up = $false
+  for ($i = 0; $i -lt 120 -and -not $up; $i++) {
+    $w = Get-Process -ErrorAction SilentlyContinue | Where-Object { $_.MainWindowTitle -eq "Keep the Diff" -and $_.MainWindowHandle -ne 0 } | Select-Object -First 1
+    if ($w) { $up = $true } else { Start-Sleep -Milliseconds 500 }
+  }
+  Note "  app window up: $up (about $([int]((Get-Date) - $tstart).TotalSeconds) s)"
+  Start-Sleep -Seconds 2
   $t0 = Get-Date
   foreach ($item in ($timeline -split " " | Where-Object { $_ })) {
     $parts = $item -split ":"; $step = @([int]$parts[0], $parts[1], $parts[2])

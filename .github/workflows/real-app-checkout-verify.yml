@@ -11,12 +11,16 @@ on:
       source_ref:
         description: "Branch or commit sha of keepthediff to build"
         default: "main"
+      platform:
+        description: "all, windows or linux"
+        default: "all"
 
 permissions:
   contents: read
 
 jobs:
   windows:
+    if: ${{ inputs.platform != 'linux' }}
     runs-on: windows-latest
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7
@@ -59,6 +63,7 @@ jobs:
           path: shots/
 
   linux:
+    if: ${{ inputs.platform != 'windows' }}
     strategy:
       fail-fast: false
       matrix:
