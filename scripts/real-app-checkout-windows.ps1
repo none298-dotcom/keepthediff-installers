@@ -14,6 +14,7 @@ public static class D {
   [DllImport("user32.dll")] public static extern bool SetProcessDPIAware();
   [DllImport("user32.dll")] public static extern bool SetCursorPos(int x, int y);
   [DllImport("user32.dll")] public static extern void mouse_event(uint f, uint dx, uint dy, uint d, UIntPtr e);
+  [DllImport("user32.dll", CharSet=CharSet.Unicode)] public static extern IntPtr FindWindow(string c, string t);
   [DllImport("user32.dll")] public static extern bool ClientToScreen(IntPtr h, ref POINT p);
   [StructLayout(LayoutKind.Sequential)] public struct POINT { public int X, Y; }
 }
@@ -41,7 +42,9 @@ $spots = @{ whatsnew = @(704, 68); settings = @(89, 784); goals = @(80, 139); di
 
 function Click($p, $spot) {
   $pt = New-Object D+POINT; $pt.X = 0; $pt.Y = 0
-  [void][D]::ClientToScreen($p.MainWindowHandle, [ref]$pt)
+  $h = [D]::FindWindow($null, "Keep the Diff")
+  if ($h -eq [IntPtr]::Zero) { Note "  click $spot : no app window found"; return }
+  [void][D]::ClientToScreen($h, [ref]$pt)
   $x = $pt.X + $spots[$spot][0]; $y = $pt.Y + $spots[$spot][1]
   [void][D]::SetCursorPos($x, $y); Start-Sleep -Milliseconds 300
   [D]::mouse_event(0x0002, 0, 0, 0, [UIntPtr]::Zero); Start-Sleep -Milliseconds 80; [D]::mouse_event(0x0004, 0, 0, 0, [UIntPtr]::Zero)

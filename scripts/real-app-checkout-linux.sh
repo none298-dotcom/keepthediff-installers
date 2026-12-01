@@ -40,7 +40,7 @@ scenario() {  # <name> <screen> "<timeline: seconds:shot:name or seconds:click:s
   done
   pkill -P "$pid" 2>/dev/null; kill "$pid" 2>/dev/null; sleep 4
   pgrep -x ktd-checkout >/dev/null && { note "payment helper after the app was stopped: STILL RUNNING"; pkill -x ktd-checkout; } || note "payment helper after the app was stopped: gone"
-  pkill -f "Keep the Diff" 2>/dev/null; sleep 1
+  pkill -x "Keep the Diff" 2>/dev/null; sleep 1
 }
 shots() { local o=""; for t in "$@"; do o="$o $t:shot:$(printf %02d "$t")s"; done; echo "$o"; }
 
