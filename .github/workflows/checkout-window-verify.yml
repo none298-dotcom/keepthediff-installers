@@ -11,6 +11,9 @@ on:
       source_ref:
         description: "Branch or commit sha of keepthediff to build"
         default: "main"
+      debug:
+        description: "Linux only: build the diagnostic variant that prints what failed to load (never what ships)"
+        default: "false"
       load_seconds:
         description: "Seconds to let the Stripe page load before each photograph"
         default: "14"
@@ -57,7 +60,11 @@ jobs:
           path: shots/
 
   linux:
-    runs-on: ubuntu-22.04
+    strategy:
+      fail-fast: false
+      matrix:
+        os: [ubuntu-22.04, ubuntu-24.04]
+    runs-on: ${{ matrix.os }}
     env:
       SOURCE_REF: ${{ inputs.source_ref }}
       LOAD_SECONDS: ${{ inputs.load_seconds }}
@@ -79,7 +86,7 @@ jobs:
       - name: Build the payment window helper
         run: |
           mkdir -p build
-          gcc -O2 -Wall -Wextra -Wno-unused-parameter android/desktop/linux-checkout/ktd-checkout.c $(pkg-config --cflags --libs gtk+-3.0 webkit2gtk-4.1) -o build/ktd-checkout
+          gcc -O2 -Wall -Wextra -Wno-unused-parameter ${{ inputs.debug == 'true' && '-DKTD_DEBUG' || '' }} android/desktop/linux-checkout/ktd-checkout.c $(pkg-config --cflags --libs gtk+-3.0 webkit2gtk-4.1) -o build/ktd-checkout
           strip build/ktd-checkout; ls -l build/ktd-checkout; ldd build/ktd-checkout | grep -E "webkit|gtk-3|javascriptcore"
       - name: Run it against a real Checkout page and photograph it
         env:
@@ -88,5 +95,5 @@ jobs:
       - uses: actions/upload-artifact@043fb46d1a93c77aae656e7c1c64a875d1fc6a0a # v7
         if: always()
         with:
-          name: checkout-window-linux
+          name: checkout-window-linux-${{ matrix.os }}
           path: shots/

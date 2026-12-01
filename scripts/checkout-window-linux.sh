@@ -15,13 +15,17 @@ openbox >/dev/null 2>&1 & sleep 2
 shot() {  # <name> [xid of the payment window]
   import -window root "$OUT/$1-screen.png"
   if [ -n "${2:-}" ]; then
-    read -r X Y W H < <(frame "$2")
+    read -r X Y W H _ < <(frame "$2")
     convert "$OUT/$1-screen.png" -crop "${W}x${H}+${X}+${Y}" +repage "$OUT/$1-window.png"
     note "$1 : window frame $X,$Y ${W}x${H}"
   fi
 }
-frame() {  # <xid> -> x y w h of the OUTER frame (title bar included), as AWT would report a Frame
-  xwininfo -id "$1" -frame | awk '/Absolute upper-left X/{x=$4} /Absolute upper-left Y/{y=$4} /Width:/{w=$2} /Height:/{h=$2} END{print x, y, w, h}'
+frame() {  # <xid> -> x y w h top of the OUTER frame (title bar included), as AWT would report a Frame, and the title bar's height
+  local geo ext
+  geo=$(xwininfo -id "$1" | awk '/Absolute upper-left X/{x=$4} /Absolute upper-left Y/{y=$4} /Width:/{w=$2} /Height:/{h=$2} END{print x, y, w, h}')
+  ext=$(xprop -id "$1" _NET_FRAME_EXTENTS 2>/dev/null | sed 's/.*= //' | tr -d ',')   # left right top bottom
+  [ -n "$ext" ] || ext="0 0 0 0"
+  echo "$geo $ext" | awk '{print $1-$5, $2-$7, $3+$5+$6, $4+$7+$8, $7}'
 }
 wait_for() {  # <file> <pattern> <seconds>
   for _ in $(seq 1 $(( $3 * 5 ))); do grep -q "$2" "$1" 2>/dev/null && return 0; sleep 0.2; done; return 1
@@ -47,13 +51,13 @@ python3 "$HERE/standin-window.py" & STANDIN=$!
 sleep 4
 SID=$(xdotool search --name "stand-in window" | head -1)
 [ -n "$SID" ] || fail "the stand-in window did not appear"
-read -r PX PY PW PH < <(frame "$SID"); note "stand-in app window: $PX,$PY ${PW}x${PH}"
+read -r PX PY PW PH PT < <(frame "$SID"); note "stand-in app window: $PX,$PY ${PW}x${PH}, title bar $PT"
 shot 00-standin "$SID"
 
 # 4. The payment window over it.
 rm -f "$OUT/in.fifo"; mkfifo "$OUT/in.fifo"
 : > "$OUT/out.txt"
-"$HELPER" --parent "$PX,$PY,$PW,$PH" < "$OUT/in.fifo" > "$OUT/out.txt" 2> "$OUT/err.txt" & HP=$!
+"$HELPER" --parent "$PX,$PY,$PW,$PH,$PT" < "$OUT/in.fifo" > "$OUT/out.txt" 2> "$OUT/err.txt" & HP=$!
 exec 3> "$OUT/in.fifo"
 printf '%s\n' "$URL" "title=Keep the Diff" "close=Close" "note=Payment by Stripe" "start" >&3
 wait_for "$OUT/out.txt" READY 60 || { cat "$OUT/err.txt" | head -20; fail "the window never said READY"; }
@@ -61,17 +65,17 @@ XID=$(awk '/^READY/{print $2}' "$OUT/out.txt")
 note "READY, window id $XID"
 sleep "$LOAD"
 shot 01-over-app "$XID"
-read -r WX WY WW WH < <(frame "$XID")
+read -r WX WY WW WH _ < <(frame "$XID")
 if [ "$WX" -ge "$PX" ] && [ "$WY" -ge "$PY" ] && [ $((WX+WW)) -le $((PX+PW)) ] && [ $((WY+WH)) -le $((PY+PH)) ]; then note "payment window inside the app window: True"; else note "payment window inside the app window: False"; fi
 
 # 5. The app window moves and shrinks; the payment window follows (the app sends these lines every 400 ms).
 xdotool windowsize "$SID" 1000 760; xdotool windowmove "$SID" 240 120; sleep 1
-read -r PX PY PW PH < <(frame "$SID"); printf 'parent=%s,%s,%s,%s\n' "$PX" "$PY" "$PW" "$PH" >&3; sleep 3
+read -r PX PY PW PH PT < <(frame "$SID"); printf 'parent=%s,%s,%s,%s,%s\n' "$PX" "$PY" "$PW" "$PH" "$PT" >&3; sleep 3
 shot 02-after-move-resize "$XID"
 
 # 6. A small app window: the payment window never goes under 420 tall or 380 wide.
 xdotool windowsize "$SID" 640 520; xdotool windowmove "$SID" 300 200; sleep 1
-read -r PX PY PW PH < <(frame "$SID"); printf 'parent=%s,%s,%s,%s\n' "$PX" "$PY" "$PW" "$PH" >&3; sleep 3
+read -r PX PY PW PH PT < <(frame "$SID"); printf 'parent=%s,%s,%s,%s,%s\n' "$PX" "$PY" "$PW" "$PH" "$PT" >&3; sleep 3
 shot 03-small-app-window "$XID"
 
 # 7. Closing is never a failure: exit 0 and CLOSED.

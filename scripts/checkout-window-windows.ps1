@@ -98,7 +98,8 @@ $r = Rect $sh; Note "stand-in app window: $($r.L),$($r.T) $($r.R - $r.L)x$($r.B 
 Shot "00-standin" $sh
 
 # 4. The payment window over it.
-$parent = "$($r.L),$($r.T),$($r.R - $r.L),$($r.B - $r.T)"
+$bar = 31   # the stand-in's title bar in pixels at 100%; the app passes its frame insets the same way
+$parent = "$($r.L),$($r.T),$($r.R - $r.L),$($r.B - $r.T),$bar"
 $p = StartHelper "--parent $parent"
 Lines $p $url
 $ready = ReadUntil $p "READY" 60
@@ -114,7 +115,7 @@ Note "payment window inside the app window: $inside"
 [void][W]::SetWindowPos($sh, [IntPtr]::Zero, $r.L + 120, $r.T + 60, 1000, 760, 0x0010)
 Start-Sleep -Milliseconds 500
 $r2 = Rect $sh
-$p.StandardInput.WriteLine("parent=$($r2.L),$($r2.T),$($r2.R - $r2.L),$($r2.B - $r2.T)"); $p.StandardInput.Flush()
+$p.StandardInput.WriteLine("parent=$($r2.L),$($r2.T),$($r2.R - $r2.L),$($r2.B - $r2.T),$bar"); $p.StandardInput.Flush()
 Start-Sleep -Seconds 3
 Shot "02-after-move-resize" $h
 
@@ -122,7 +123,7 @@ Shot "02-after-move-resize" $h
 [void][W]::SetWindowPos($sh, [IntPtr]::Zero, 300, 200, 640, 520, 0x0010)
 Start-Sleep -Milliseconds 500
 $r3 = Rect $sh
-$p.StandardInput.WriteLine("parent=$($r3.L),$($r3.T),$($r3.R - $r3.L),$($r3.B - $r3.T)"); $p.StandardInput.Flush()
+$p.StandardInput.WriteLine("parent=$($r3.L),$($r3.T),$($r3.R - $r3.L),$($r3.B - $r3.T),$bar"); $p.StandardInput.Flush()
 Start-Sleep -Seconds 3
 Shot "03-small-app-window" $h
 
