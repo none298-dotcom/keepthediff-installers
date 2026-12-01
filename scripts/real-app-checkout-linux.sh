@@ -74,7 +74,7 @@ paid ty-a-walkname "" "8 11" KTD_CHECKOUT_WALK_NAME=Sam KTD_CHECKOUT_PAID_EMAIL=
 paid ty-b-paidname "" "11" KTD_CHECKOUT_PAID_FIRST_NAME=Jamie KTD_CHECKOUT_PAID_EMAIL=paid@example.com
 paid ty-c-noname "" "11"
 paid ty-d-prefill "" "11" KTD_CHECKOUT_PAID_EMAIL=paid@example.com
-paid review "stars,reviewclose" "14 18" KTD_CHECKOUT_PAID_EMAIL=paid@example.com
+paid review "stars,reviewclose" "11 13 15 17 19" KTD_CHECKOUT_PAID_EMAIL=paid@example.com
 paid sent "email=ci-test@example.com,send" "15 19"
 paid sure1 "close" "14"
 paid sure2 "reviewdone,close" "14 18"
@@ -82,7 +82,7 @@ paid sure3 "email=ci-test@example.com,send,close" "18 22 26"
 paid attach-ok "email=ci-test@example.com,send,close,maybe_later,yes" "26 29 32" KTD_CHECKOUT_PAID_EMAIL=paid@example.com KTD_CHECKOUT_SIGNED_EMAIL=signed@example.com KTD_CHECKOUT_ATTACH=ok
 paid attach-fail "email=ci-test@example.com,send,close,maybe_later,yes" "26 29 32" KTD_CHECKOUT_PAID_EMAIL=paid@example.com KTD_CHECKOUT_SIGNED_EMAIL=signed@example.com KTD_CHECKOUT_ATTACH=fail
 # (ii) the in-app window path: the payment window is open when the (simulated) confirmation arrives.
-scenario enabled-window premium "6:shot:window-open 10:shot:successful-checkout $ENABLED" $BASE KTD_CHECKOUT_PAID_EMAIL=paid@example.com KTD_CHECKOUT_SIGNED_EMAIL=signed@example.com KTD_CHECKOUT_ATTACH=ok KTD_CHECKOUT_SCRIPT=$FINISH
+scenario enabled-window premium "3:shot:window-open 5:shot:window-open-2 7:shot:successful-checkout 11:shot:thank-you $ENABLED" $BASE KTD_CHECKOUT_PAID_EMAIL=paid@example.com KTD_CHECKOUT_SIGNED_EMAIL=signed@example.com KTD_CHECKOUT_ATTACH=ok KTD_CHECKOUT_SCRIPT=$FINISH
 # (i) the forced browser path: the window never loads, the browser is stubbed, then the (simulated) confirmation arrives.
 rm -f "$STUB"
 scenario enabled-browser premium "2:shot:reload 4:shot:browser-fallback 6:shot:successful-checkout 10:shot:thank-you $ENABLED" KTD_CHECKOUT_AUTOSAVE=1 KTD_CHECKOUT_SIM=paid,stall,fast KTD_CHECKOUT_SEND=ok KTD_CHECKOUT_BROWSER_STUB="$STUB" KTD_CHECKOUT_PAID_EMAIL=paid@example.com KTD_CHECKOUT_SIGNED_EMAIL=signed@example.com KTD_CHECKOUT_ATTACH=ok KTD_CHECKOUT_SCRIPT=$FINISH

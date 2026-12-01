@@ -109,7 +109,7 @@ Paid "ty-b-paidname" @{ KTD_CHECKOUT_PAID_FIRST_NAME = "Jamie"; KTD_CHECKOUT_PAI
 Paid "ty-c-noname" @{} $null @(11)
 Paid "ty-d-prefill" @{ KTD_CHECKOUT_PAID_EMAIL = "paid@example.com" } $null @(11)
 # Stars, the review page opened from it and closed back.
-Paid "review" @{ KTD_CHECKOUT_PAID_EMAIL = "paid@example.com" } "stars,reviewclose" @(14, 18)
+Paid "review" @{ KTD_CHECKOUT_PAID_EMAIL = "paid@example.com" } "stars,reviewclose" @(11, 13, 15, 17, 19)
 # After Send (Sent, Send Again).
 Paid "sent" @{} "email=ci-test@example.com,send" @(15, 19)
 # Are-you-sure: page 1 (neither done), page 2 (review done, asks for email), page 3 (email done, asks for review).
@@ -121,7 +121,7 @@ Paid "attach-ok" @{ KTD_CHECKOUT_PAID_EMAIL = "paid@example.com"; KTD_CHECKOUT_S
 Paid "attach-fail" @{ KTD_CHECKOUT_PAID_EMAIL = "paid@example.com"; KTD_CHECKOUT_SIGNED_EMAIL = "signed@example.com"; KTD_CHECKOUT_ATTACH = "fail" } "email=ci-test@example.com,send,close,maybe_later,yes" @(26, 29, 32)
 # The fully enabled app after BOTH completion paths.
 # (ii) the in-app window path: the payment window is open when the (simulated) confirmation arrives.
-Scenario "enabled-window" ($basePaid + @{ KTD_CHECKOUT_PAID_EMAIL = "paid@example.com"; KTD_CHECKOUT_SIGNED_EMAIL = "signed@example.com"; KTD_CHECKOUT_ATTACH = "ok"; KTD_CHECKOUT_SCRIPT = $finish }) "premium" ("6:shot:window-open 10:shot:successful-checkout " + $enabledTail)
+Scenario "enabled-window" ($basePaid + @{ KTD_CHECKOUT_PAID_EMAIL = "paid@example.com"; KTD_CHECKOUT_SIGNED_EMAIL = "signed@example.com"; KTD_CHECKOUT_ATTACH = "ok"; KTD_CHECKOUT_SCRIPT = $finish }) "premium" ("3:shot:window-open 5:shot:window-open-2 7:shot:successful-checkout 11:shot:thank-you " + $enabledTail)
 # (i) the forced browser path: the window never loads, the browser is stubbed, then the (simulated) confirmation arrives.
 if (Test-Path $stub) { Remove-Item $stub }
 $eb = $basePaid.Clone(); $eb["KTD_CHECKOUT_SIM"] = "paid,stall,fast"
