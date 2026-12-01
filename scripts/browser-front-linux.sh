@@ -15,7 +15,10 @@ note "wmctrl: $(command -v wmctrl || echo none), xdotool: $(command -v xdotool |
 DATA="${RUNNER_TEMP:-/tmp}/ktd-front-$MODE"; rm -rf "$DATA"; mkdir -p "$DATA/.local/share/KeepTheDiff"; cp "$SEED" "$DATA/.local/share/KeepTheDiff/state.json"
 BR=$(command -v firefox || command -v google-chrome-stable || command -v google-chrome || echo none); note "browser: $BR"
 export BROWSER="$BR --no-first-run --no-default-browser-check %s"
-if [ "$(basename "$BR")" = firefox ]; then export BROWSER="$BR %s"; else mkdir -p "$DATA/.config/google-chrome"; : > "$DATA/.config/google-chrome/First Run"; fi
+mkdir -p "$DATA/.config/google-chrome"; : > "$DATA/.config/google-chrome/First Run"
+# xdg-open uses the default web browser setting before $BROWSER, so set that too (in the test's own home, so nothing else changes).
+if [ "$(basename "$BR")" = firefox ]; then export BROWSER="$BR %s"; ls /usr/share/applications | grep -i -E "firefox|chrome" | head -3 | tee -a "$OUT/results.txt"; HOME="$DATA" xdg-settings set default-web-browser firefox.desktop 2>&1 | tee -a "$OUT/results.txt"; fi
+note "default web browser now: $(HOME="$DATA" xdg-settings get default-web-browser 2>&1)"
 env HOME="$DATA" XDG_DATA_HOME="$DATA/.local/share" LIBGL_ALWAYS_SOFTWARE=1 JAVA_TOOL_OPTIONS="-Dkeepthediff.server=http://127.0.0.1:$PORT" \
   KTD_CHECKOUT_AUTOSAVE=1 KTD_CHECKOUT_SIM=stall,fast KTD_CHECKOUT_BROWSER_REAL_URL="http://127.0.0.1:$PORT/page" KTD_OPEN_UPGRADE_AFTER=8 \
   "$APP" --screen=goals --size=1100x940 > "$OUT/app.log" 2>&1 &
