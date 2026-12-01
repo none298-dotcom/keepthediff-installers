@@ -1,0 +1,103 @@
+name: Verify the checkout flow in the REAL desktop app (Windows and Linux)
+
+# The real Keep the Diff desktop app, a -PdevTools build in an isolated data folder, driven through the checkout with the dev-only
+# KTD_CHECKOUT_* flags: Save (autosave), Loading Checkout, the REAL hosted Stripe page (unpaid session) in the payment window over
+# the real app window, then the stubbed-paid Thank you walk, and the Reload and browser-fallback screens (browser stubbed).
+# Nothing is typed into Stripe and nothing is paid.
+
+on:
+  workflow_dispatch:
+    inputs:
+      source_ref:
+        description: "Branch or commit sha of keepthediff to build"
+        default: "main"
+
+permissions:
+  contents: read
+
+jobs:
+  windows:
+    runs-on: windows-latest
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7
+        with:
+          repository: none298-dotcom/keepthediff
+          ref: ${{ inputs.source_ref }}
+          ssh-key: ${{ secrets.SOURCE_DEPLOY_KEY }}
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7
+        with:
+          path: ci
+      - uses: actions/setup-java@b6effb05e454b25005698d916606bdc6ffcbf961 # v5
+        with:
+          distribution: temurin
+          java-version: "17"
+      - name: Display the window fits on
+        continue-on-error: true
+        shell: pwsh
+        run: |
+          try { Set-DisplayResolution -Width 1920 -Height 1080 -Force } catch { Write-Host "::warning::$_" }
+      - name: Build the payment window helper and stage it
+        shell: pwsh
+        run: |
+          ./android/desktop/windows-checkout/build.ps1 -OutDir "$env:RUNNER_TEMP\checkout-build"
+          ./android/desktop/windows-checkout/build.ps1 -OutDir "$env:RUNNER_TEMP\checkout-build" -Stage
+      - name: Build the dev app
+        working-directory: android
+        shell: pwsh
+        run: ./gradlew.bat :desktop:createDistributable -PdevTools=true -Pdistribution=direct --no-daemon
+      - name: Seed, run the app through the checkout, photograph
+        shell: pwsh
+        run: |
+          python tools/seed/refresh_windows_seed.py --apply --file tools/seed/windows/en-US.json
+          $exe = (Get-ChildItem "android/desktop/build/compose/binaries/main/app" -Recurse -Filter "Keep the Diff.exe" | Select-Object -First 1).FullName
+          Write-Host "app: $exe"
+          ./ci/scripts/real-app-checkout-windows.ps1 -AppExe $exe -OutDir shots -Seed "$PWD\tools\seed\windows\en-US.json"
+      - uses: actions/upload-artifact@043fb46d1a93c77aae656e7c1c64a875d1fc6a0a # v7
+        if: always()
+        with:
+          name: real-app-windows
+          path: shots/
+
+  linux:
+    strategy:
+      fail-fast: false
+      matrix:
+        os: [ubuntu-22.04, ubuntu-24.04]
+    runs-on: ${{ matrix.os }}
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7
+        with:
+          repository: none298-dotcom/keepthediff
+          ref: ${{ inputs.source_ref }}
+          ssh-key: ${{ secrets.SOURCE_DEPLOY_KEY }}
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7
+        with:
+          path: ci
+      - uses: actions/setup-java@b6effb05e454b25005698d916606bdc6ffcbf961 # v5
+        with:
+          distribution: temurin
+          java-version: "17"
+      - name: Libraries, a virtual screen and a window manager
+        run: |
+          sudo apt-get update -qq
+          sudo apt-get install -y -qq build-essential pkg-config libgtk-3-dev libwebkit2gtk-4.1-dev xvfb openbox imagemagick fonts-dejavu fonts-noto-core
+      - name: Build the payment window helper and stage it
+        run: |
+          mkdir -p android/desktop/resources/linux/checkout
+          gcc -O2 -Wall -Wno-unused-parameter android/desktop/linux-checkout/ktd-checkout.c $(pkg-config --cflags --libs gtk+-3.0 webkit2gtk-4.1) -o android/desktop/resources/linux/checkout/ktd-checkout
+          strip android/desktop/resources/linux/checkout/ktd-checkout
+      - name: Build the dev app
+        working-directory: android
+        run: ./gradlew :desktop:createDistributable -PdevTools=true -Pdistribution=direct --no-daemon
+      - name: Seed, run the app through the checkout, photograph
+        run: |
+          set -euo pipefail
+          app="android/desktop/build/compose/binaries/main/app/Keep the Diff"
+          find "$app" -name ktd-checkout -type f -exec chmod +x {} +   # the build drops the execute bit
+          python3 tools/seed/refresh_windows_seed.py --apply --file tools/seed/windows/en-US.json
+          xvfb-run -a -s "-screen 0 1600x1000x24" ci/scripts/real-app-checkout-linux.sh "$app/bin/Keep the Diff" shots "$PWD/tools/seed/windows/en-US.json"
+      - uses: actions/upload-artifact@043fb46d1a93c77aae656e7c1c64a875d1fc6a0a # v7
+        if: always()
+        with:
+          name: real-app-linux-${{ matrix.os }}
+          path: shots/
