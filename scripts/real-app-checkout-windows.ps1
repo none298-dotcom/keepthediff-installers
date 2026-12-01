@@ -115,7 +115,7 @@ Paid "sent" @{} "email=ci-test@example.com,send" @(15, 19)
 # Are-you-sure: page 1 (neither done), page 2 (review done, asks for email), page 3 (email done, asks for review).
 Paid "sure1" @{} "close" @(14)
 Paid "sure2" @{} "reviewdone,close" @(14, 18)
-Paid "sure3" @{} "email=ci-test@example.com,send,close" @(18, 22)
+Paid "sure3" @{} "email=ci-test@example.com,send,close" @(18, 22, 26)
 # Attach page: ask, success, failed.
 Paid "attach-ok" @{ KTD_CHECKOUT_PAID_EMAIL = "paid@example.com"; KTD_CHECKOUT_SIGNED_EMAIL = "signed@example.com"; KTD_CHECKOUT_ATTACH = "ok" } "email=ci-test@example.com,send,close,maybe_later,yes" @(26, 29, 32)
 Paid "attach-fail" @{ KTD_CHECKOUT_PAID_EMAIL = "paid@example.com"; KTD_CHECKOUT_SIGNED_EMAIL = "signed@example.com"; KTD_CHECKOUT_ATTACH = "fail" } "email=ci-test@example.com,send,close,maybe_later,yes" @(26, 29, 32)
@@ -125,5 +125,5 @@ Scenario "enabled-window" ($basePaid + @{ KTD_CHECKOUT_PAID_EMAIL = "paid@exampl
 # (i) the forced browser path: the window never loads, the browser is stubbed, then the (simulated) confirmation arrives.
 if (Test-Path $stub) { Remove-Item $stub }
 $eb = $basePaid.Clone(); $eb["KTD_CHECKOUT_SIM"] = "paid,stall,fast"
-Scenario "enabled-browser" ($eb + @{ KTD_CHECKOUT_BROWSER_STUB = $stub; KTD_CHECKOUT_PAID_EMAIL = "paid@example.com"; KTD_CHECKOUT_SIGNED_EMAIL = "signed@example.com"; KTD_CHECKOUT_ATTACH = "ok"; KTD_CHECKOUT_SCRIPT = $finish }) "premium" ("3:shot:browser-fallback 8:shot:successful-checkout " + $enabledTail)
+Scenario "enabled-browser" ($eb + @{ KTD_CHECKOUT_BROWSER_STUB = $stub; KTD_CHECKOUT_PAID_EMAIL = "paid@example.com"; KTD_CHECKOUT_SIGNED_EMAIL = "signed@example.com"; KTD_CHECKOUT_ATTACH = "ok"; KTD_CHECKOUT_SCRIPT = $finish }) "premium" ("2:shot:reload 4:shot:browser-fallback 6:shot:successful-checkout 10:shot:thank-you " + $enabledTail)
 Note "done"
