@@ -93,8 +93,9 @@ jobs:
           mv "$app/lib/app/Keep the Diff.cfg" "$app/lib/app/keep-the-diff.cfg"
           if [ -f "$app/lib/Keep the Diff.png" ]; then mv "$app/lib/Keep the Diff.png" "$app/lib/keep-the-diff.png"; fi
           test -x "$app/bin/keep-the-diff"
-          find "$app" -maxdepth 4 -type d | head -40
-          find "$app" -ipath "*resources*" | head -20
+          # The build copies app resources without their execute bit (seen: the helper arrived as a plain file), and an AppImage is
+          # read-only once packed, so the bit is put back here, before the tarball and the AppImage are made.
+          find "$app" -name ktd-checkout -type f -exec chmod +x {} +
           helper=$(find "$app" -name ktd-checkout -type f | head -1)
           test -n "$helper" && test -x "$helper" || { echo "::error::the payment window helper is not inside the app folder, payment would fall back to the browser"; exit 1; }
           echo "payment window helper inside the app: $helper"
