@@ -101,7 +101,7 @@ Scenario "before" @{} "goals" "8:shot:goals-with-whats-new 9:click:whatsnew 11:s
 Scenario "live" @{ KTD_CHECKOUT_AUTOSAVE = "1" } "premium" (Shots @(1, 3, 6, 12, 20))
 # Reload, and the browser fallback (browser stubbed).
 if (Test-Path $stub) { Remove-Item $stub }
-Scenario "stall" @{ KTD_CHECKOUT_AUTOSAVE = "1"; KTD_CHECKOUT_SIM = "stall,fast"; KTD_CHECKOUT_BROWSER_STUB = $stub } "premium" (Shots @(1, 2, 3, 5, 8))
+Scenario "stall" @{ KTD_CHECKOUT_AUTOSAVE = "1"; KTD_CHECKOUT_SIM = "stall"; KTD_CHECKOUT_BROWSER_STUB = $stub } "premium" (Shots @(0, 2, 4, 7, 9, 12, 14))
 Note "browser stub file written: $(Test-Path $stub)"
 # Thank you variants: (a) walk-through name, (b) paid first name only, (c) no name, (d) paid address prefilled.
 Paid "ty-a-walkname" @{ KTD_CHECKOUT_WALK_NAME = "Sam"; KTD_CHECKOUT_PAID_EMAIL = "paid@example.com" } $null @(8, 11)
@@ -116,7 +116,8 @@ Paid "sent" @{} "email=ci-test@example.com,send" @(15, 19)
 Paid "sure1" @{} "close" @(14)
 Paid "sure2" @{} "reviewdone,close" @(14, 18)
 Paid "sure3" @{} "email=ci-test@example.com,send,close" @(18, 22, 26)
-# Attach page: ask, success, failed.
+# Attach page: ask (settled, no tap), success, failed.
+Paid "attach-ask" @{ KTD_CHECKOUT_PAID_EMAIL = "paid@example.com"; KTD_CHECKOUT_SIGNED_EMAIL = "signed@example.com"; KTD_CHECKOUT_ATTACH = "ok" } "email=ci-test@example.com,send,close,maybe_later" @(22, 24, 26, 28, 31)
 Paid "attach-ok" @{ KTD_CHECKOUT_PAID_EMAIL = "paid@example.com"; KTD_CHECKOUT_SIGNED_EMAIL = "signed@example.com"; KTD_CHECKOUT_ATTACH = "ok" } "email=ci-test@example.com,send,close,maybe_later,yes" @(26, 29, 32)
 Paid "attach-fail" @{ KTD_CHECKOUT_PAID_EMAIL = "paid@example.com"; KTD_CHECKOUT_SIGNED_EMAIL = "signed@example.com"; KTD_CHECKOUT_ATTACH = "fail" } "email=ci-test@example.com,send,close,maybe_later,yes" @(26, 29, 32)
 # The fully enabled app after BOTH completion paths.

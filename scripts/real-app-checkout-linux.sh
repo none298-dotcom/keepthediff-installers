@@ -68,7 +68,7 @@ FINISH="email=ci-test@example.com,send,close,maybe_later,yes,done"
 
 scenario before goals "8:shot:goals-with-whats-new 9:click:whatsnew 11:shot:goals 12:click:settings 14:shot:settings 15:click:history 17:shot:history 18:click:diffs 20:shot:home"
 scenario live premium "$(shots 1 3 6 12 20 28)" KTD_CHECKOUT_AUTOSAVE=1
-scenario stall premium "$(shots 1 2 3 5 8)" KTD_CHECKOUT_AUTOSAVE=1 KTD_CHECKOUT_SIM=stall,fast KTD_CHECKOUT_BROWSER_STUB="$STUB"
+scenario stall premium "$(shots 0 2 4 7 9 12 14)" KTD_CHECKOUT_AUTOSAVE=1 KTD_CHECKOUT_SIM=stall KTD_CHECKOUT_BROWSER_STUB="$STUB"
 note "browser stub file written: $([ -f "$STUB" ] && echo true || echo false)"
 paid ty-a-walkname "" "8 11" KTD_CHECKOUT_WALK_NAME=Sam KTD_CHECKOUT_PAID_EMAIL=paid@example.com
 paid ty-b-paidname "" "11" KTD_CHECKOUT_PAID_FIRST_NAME=Jamie KTD_CHECKOUT_PAID_EMAIL=paid@example.com
@@ -79,6 +79,7 @@ paid sent "email=ci-test@example.com,send" "15 19"
 paid sure1 "close" "14"
 paid sure2 "reviewdone,close" "14 18"
 paid sure3 "email=ci-test@example.com,send,close" "18 22 26"
+paid attach-ask "email=ci-test@example.com,send,close,maybe_later" "22 24 26 28 31" KTD_CHECKOUT_PAID_EMAIL=paid@example.com KTD_CHECKOUT_SIGNED_EMAIL=signed@example.com KTD_CHECKOUT_ATTACH=ok
 paid attach-ok "email=ci-test@example.com,send,close,maybe_later,yes" "26 29 32" KTD_CHECKOUT_PAID_EMAIL=paid@example.com KTD_CHECKOUT_SIGNED_EMAIL=signed@example.com KTD_CHECKOUT_ATTACH=ok
 paid attach-fail "email=ci-test@example.com,send,close,maybe_later,yes" "26 29 32" KTD_CHECKOUT_PAID_EMAIL=paid@example.com KTD_CHECKOUT_SIGNED_EMAIL=signed@example.com KTD_CHECKOUT_ATTACH=fail
 # (ii) the in-app window path: the payment window is open when the (simulated) confirmation arrives.
