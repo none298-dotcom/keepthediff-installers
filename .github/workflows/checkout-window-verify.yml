@@ -53,6 +53,23 @@ jobs:
       - name: Run it against a real Checkout page and photograph it
         shell: pwsh
         run: ./ci/scripts/checkout-window-windows.ps1 -Exe "$env:RUNNER_TEMP\checkout-build\checkout\KtdCheckout.exe" -OutDir shots -LoadSeconds ([int]$env:LOAD_SECONDS)
+      - name: Setup JDK 17
+        uses: actions/setup-java@b6effb05e454b25005698d916606bdc6ffcbf961 # v5
+        with:
+          distribution: temurin
+          java-version: "17"
+      # The app's OWN window class (HelperProcessWindow) driving the real helper: process, standard input and output, UTF-8 words,
+      # the title bar number, READY, and close. An unpaid session again; nothing typed, nothing paid.
+      - name: Drive the real helper with the app's own window class
+        shell: bash
+        run: |
+          set -euo pipefail
+          code=$(curl -sS -X POST https://keepthediff.com/api/link/start | python3 -c 'import sys,json;print(json.load(sys.stdin)["code"])')
+          url=$(curl -sS -X POST https://keepthediff.com/api/checkout -H 'content-type: application/json' -d "{\"code\":\"$code\",\"plan\":\"annual\",\"currency\":\"usd\"}" | python3 -c 'import sys,json;print(json.load(sys.stdin)["url"])')
+          echo "::add-mask::$url"
+          mkdir -p shots
+          export KTD_LIVE_URL="$url" KTD_LIVE_HELPER="$RUNNER_TEMP/checkout-build/checkout/KtdCheckout.exe" KTD_LIVE_SHOT="$PWD/shots/05-app-class-screen.png"
+          cd android && ./gradlew.bat :desktop:test --tests '*LiveHelperWindowTest*' --no-daemon
       - uses: actions/upload-artifact@043fb46d1a93c77aae656e7c1c64a875d1fc6a0a # v7
         if: always()
         with:
@@ -97,6 +114,20 @@ jobs:
         env:
           LIBGL_ALWAYS_SOFTWARE: "1"
         run: xvfb-run -a -s "-screen 0 1600x1000x24" ci/scripts/checkout-window-linux.sh build/ktd-checkout shots "$LOAD_SECONDS"
+      - name: Setup JDK 17
+        uses: actions/setup-java@b6effb05e454b25005698d916606bdc6ffcbf961 # v5
+        with:
+          distribution: temurin
+          java-version: "17"
+      - name: Drive the real helper with the app's own window class
+        run: |
+          set -euo pipefail
+          code=$(curl -sS -X POST https://keepthediff.com/api/link/start | python3 -c 'import sys,json;print(json.load(sys.stdin)["code"])')
+          url=$(curl -sS -X POST https://keepthediff.com/api/checkout -H 'content-type: application/json' -d "{\"code\":\"$code\",\"plan\":\"annual\",\"currency\":\"usd\"}" | python3 -c 'import sys,json;print(json.load(sys.stdin)["url"])')
+          echo "::add-mask::$url"
+          mkdir -p shots
+          export KTD_LIVE_URL="$url" KTD_LIVE_HELPER="$PWD/build/ktd-checkout" KTD_LIVE_SHOT="$PWD/shots/05-app-class-screen.png" LIBGL_ALWAYS_SOFTWARE=1
+          xvfb-run -a -s "-screen 0 1600x1000x24" bash -c "openbox & sleep 2; cd android && ./gradlew :desktop:test --tests '*LiveHelperWindowTest*' --no-daemon"
       - uses: actions/upload-artifact@043fb46d1a93c77aae656e7c1c64a875d1fc6a0a # v7
         if: always()
         with:
