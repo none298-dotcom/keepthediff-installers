@@ -15,8 +15,8 @@ public static class D {
   [DllImport("user32.dll")] public static extern bool SetCursorPos(int x, int y);
   [DllImport("user32.dll")] public static extern void mouse_event(uint f, uint dx, uint dy, uint d, UIntPtr e);
   [DllImport("user32.dll", CharSet=CharSet.Unicode)] public static extern IntPtr FindWindow(string c, string t);
-  [DllImport("user32.dll")] public static extern bool ClientToScreen(IntPtr h, ref POINT p);
-  [StructLayout(LayoutKind.Sequential)] public struct POINT { public int X, Y; }
+  [DllImport("user32.dll")] public static extern bool GetWindowRect(IntPtr h, out RECT r);
+  [StructLayout(LayoutKind.Sequential)] public struct RECT { public int L, T, R, B; }
 }
 "@
 [void][D]::SetProcessDPIAware()
@@ -37,15 +37,14 @@ function Reseed {
   if ($Seed) { Copy-Item $Seed (Join-Path $dir "state.json") -Force }
 }
 
-# Where things are, measured from the top-left of the app window's CONTENT (the same on every platform: the window is --size=1100x940).
-$spots = @{ whatsnew = @(704, 68); settings = @(89, 784); goals = @(80, 139); diffs = @(78, 191) }
+# Where things are, measured from the top-left of the app window's outer frame (the same on every platform: the window is --size=1100x940).
+$spots = @{ whatsnew = @(704, 98); settings = @(89, 894); goals = @(80, 169); diffs = @(78, 221) }
 
 function Click($p, $spot) {
-  $pt = New-Object D+POINT; $pt.X = 0; $pt.Y = 0
-  $h = [D]::FindWindow($null, "Keep the Diff")
+    $h = [D]::FindWindow($null, "Keep the Diff")
   if ($h -eq [IntPtr]::Zero) { Note "  click $spot : no app window found"; return }
-  [void][D]::ClientToScreen($h, [ref]$pt)
-  $x = $pt.X + $spots[$spot][0]; $y = $pt.Y + $spots[$spot][1]
+  $r = New-Object D+RECT; [void][D]::GetWindowRect($h, [ref]$r)
+  $x = $r.L + $spots[$spot][0]; $y = $r.T + $spots[$spot][1]
   [void][D]::SetCursorPos($x, $y); Start-Sleep -Milliseconds 300
   [D]::mouse_event(0x0002, 0, 0, 0, [UIntPtr]::Zero); Start-Sleep -Milliseconds 80; [D]::mouse_event(0x0004, 0, 0, 0, [UIntPtr]::Zero)
   Note "  click $spot at screen $x,$y"
