@@ -22,7 +22,12 @@ printf '[Desktop Entry]\nType=Application\nName=Test browser\nExec=%s %%u\nMimeT
 for m in x-scheme-handler/http x-scheme-handler/https text/html; do HOME="$DATA" xdg-mime default ktd-test-browser.desktop "$m"; done
 export BROWSER="$BR %s"
 note "default for http now: $(HOME="$DATA" xdg-mime query default x-scheme-handler/http 2>&1)"
-env HOME="$DATA" XDG_DATA_HOME="$DATA/.local/share" LIBGL_ALWAYS_SOFTWARE=1 JAVA_TOOL_OPTIONS="-Dkeepthediff.server=http://127.0.0.1:$PORT" \
+# Tracing wrappers in front of PATH: every call the app makes is logged with the time, then passed to the real tool.
+WRAP="$DATA/wrap"; mkdir -p "$WRAP"
+for t in xdg-open wmctrl xdotool; do R=$(command -v $t || true); [ -z "$R" ] && R=/usr/bin/$t.off; [ -e "$R" ] || continue
+  printf '#!/bin/sh\necho "$(date +%%T.%%N) %s $*" >> "%s/trace.log"\nTMP=$(mktemp); "%s" "$@" > "$TMP" 2>&1 < /dev/null; RC=$?\nhead -12 "$TMP" | sed "s/^/    /" >> "%s/trace.log"\ncat "$TMP"; rm -f "$TMP"\nexit $RC\n' "$t" "$OUT" "$R" "$OUT" > "$WRAP/$t"; chmod +x "$WRAP/$t"; done
+[ "$MODE" = notools ] && rm -f "$WRAP/wmctrl" "$WRAP/xdotool"
+env PATH="$WRAP:$PATH" HOME="$DATA" XDG_DATA_HOME="$DATA/.local/share" LIBGL_ALWAYS_SOFTWARE=1 JAVA_TOOL_OPTIONS="-Dkeepthediff.server=http://127.0.0.1:$PORT" \
   KTD_CHECKOUT_AUTOSAVE=1 KTD_CHECKOUT_SIM=stall,fast KTD_CHECKOUT_BROWSER_REAL_URL="http://127.0.0.1:$PORT/page" KTD_OPEN_UPGRADE_AFTER=8 KTD_CHECKOUT_REOPEN_AFTER=24 \
   "$APP" --screen=goals --size=1100x940 > "$OUT/app.log" 2>&1 &
 APID=$!
@@ -31,8 +36,8 @@ all_titles() { for id in $(xprop -root _NET_CLIENT_LIST 2>/dev/null | sed 's/.*#
 for _ in $(seq 1 180); do xprop -root _NET_CLIENT_LIST 2>/dev/null | grep -q . && all_titles | grep -q "Keep the Diff" && break; sleep 0.5; done
 note "app window up"
 FRONT=no
-for s in $(seq 0 85); do
-  T=$(active_title); note "t+$(printf %02d $s)s active: $T | all: $(all_titles)"
+for s in $(seq 0 150); do
+  T=$(active_title); [ $((s%3)) -eq 0 ] && { echo "t+$s wmctrl -lx:"; wmctrl -lx 2>&1 | sed 's/^/    /'; } >> "$OUT/windows.log"; note "t+$(printf %02d $s)s active: $T | all: $(all_titles)"
   import -window root "$OUT/frame-$(printf %02d $s).png"
   case "$T" in *"KTD Proof Page"*) [ $FRONT = no ] && note "BROWSER IN FRONT at t+$s s"; FRONT=yes;; esac
   if [ -z "${FIRST:-}" ] && all_titles | grep -q "KTD Proof Page"; then FIRST=$s; note "first open seen at t+$s s"; fi
