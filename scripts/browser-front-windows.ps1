@@ -18,6 +18,12 @@ function Shot($name) {
   $g = [System.Drawing.Graphics]::FromImage($b); $g.CopyFromScreen($s.Location, [System.Drawing.Point]::Empty, $s.Size); $g.Dispose()
   $b.Save((Join-Path $OutDir "$name.png"), [System.Drawing.Imaging.ImageFormat]::Png); $b.Dispose()
 }
+# Edge asks "Make Microsoft Edge your own" on first start, which would cover the test page: switch the first-run screens off (a policy, as an organisation would).
+New-Item -Path "HKLM:\SOFTWARE\Policies\Microsoft\Edge" -Force | Out-Null
+foreach ($k in "HideFirstRunExperience", "BrowserSignin", "PromotionalTabsEnabled", "ImportOnEachLaunch") { }
+Set-ItemProperty -Path "HKLM:\SOFTWARE\Policies\Microsoft\Edge" -Name HideFirstRunExperience -Value 1 -Type DWord
+Set-ItemProperty -Path "HKLM:\SOFTWARE\Policies\Microsoft\Edge" -Name PromotionalTabsEnabled -Value 0 -Type DWord
+Set-ItemProperty -Path "HKLM:\SOFTWARE\Policies\Microsoft\Edge" -Name DefaultBrowserSettingEnabled -Value 0 -Type DWord
 $port = 8099
 $srv = Start-Process python -ArgumentList (Join-Path $PSScriptRoot "fake-worker.py"), $port -PassThru -WindowStyle Hidden
 Start-Sleep -Seconds 2
