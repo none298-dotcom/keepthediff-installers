@@ -8,7 +8,13 @@ echo "--- runner network, from curl" | tee -a "$OUT/summary.txt"
 curl -sS -o /dev/null -w "api.stripe.com GET: %{http_code} http%{http_version} ip %{remote_ip}\n" https://api.stripe.com/v1/ | tee -a "$OUT/summary.txt"
 curl -sS -o /dev/null -D - -X OPTIONS https://api.stripe.com/v1/payment_pages/x/init -H 'Origin: https://checkout.stripe.com' -H 'Access-Control-Request-Method: POST' -H 'Access-Control-Request-Headers: content-type' | head -15 | tee -a "$OUT/summary.txt"
 ldconfig -p | grep -E "libsoup|glib-networking|libgnutls|libproxy" | head -5 | tee -a "$OUT/summary.txt"; ls /usr/lib/x86_64-linux-gnu/gio/modules 2>&1 | tee -a "$OUT/summary.txt"
-variants=("base:" "nosandbox:WEBKIT_DISABLE_SANDBOX_THIS_IS_DANGEROUS=1" "noproxy:GIO_USE_PROXY_RESOLVER=0 no_proxy=*" "gl:WEBKIT_DISABLE_COMPOSITING_MODE=1")
+sudo apt-get install -y -qq gnutls-bin >/dev/null 2>&1
+for h in js.stripe.com api.stripe.com r.stripe.com checkout.stripe.com; do
+  echo "--- gnutls-cli $h" | tee -a "$OUT/summary.txt"
+  timeout 15 gnutls-cli --logfile=/dev/null "$h" </dev/null 2>&1 | grep -E "Status:|Session ID|Protocol|Description|issuer|Issuer|Subject" | head -6 | tee -a "$OUT/summary.txt"
+done
+getent ahosts api.stripe.com | head -4 | tee -a "$OUT/summary.txt"; getent ahosts js.stripe.com | head -4 | tee -a "$OUT/summary.txt"
+variants=("base:")
 for v in "${variants[@]}"; do
   name=${v%%:*}; envs=${v#*:}
   CODE=$(curl -sS -X POST "$BASE/api/link/start" | python3 -c 'import sys,json;print(json.load(sys.stdin)["code"])')
