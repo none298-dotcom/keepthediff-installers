@@ -28,10 +28,21 @@ click() {  # <spot>
 scenario() {  # <name> <screen> "<timeline: seconds:shot:name or seconds:click:spot ...>" VAR=val ...
   local name=$1 screen=$2 timeline=$3; shift 3
   note "== scenario $name : $*, screen $screen"
+  T_SCEN=$SECONDS
   rm -rf "$DATA"; mkdir -p "$DATA/.local/share/KeepTheDiff"
   [ -n "$SEED" ] && cp "$SEED" "$DATA/.local/share/KeepTheDiff/state.json"
   env HOME="$DATA" XDG_DATA_HOME="$DATA/.local/share" LIBGL_ALWAYS_SOFTWARE=1 "$@" "$APP" --screen="$screen" --size=1100x940 > "$OUT/$name-app.log" 2>&1 &
-  local pid=$! t0=$SECONDS step t kind arg
+  local pid=$! step t kind arg id
+  # The app takes a while to show on a virtual screen with no graphics card: the clock starts when its window is up.
+  for _ in $(seq 1 180); do
+    for id in $(xdotool search --name "Keep the Diff" 2>/dev/null); do
+      geo=$(xdotool getwindowgeometry --shell "$id" 2>/dev/null); eval "$geo"; [ "${WIDTH:-0}" -gt 800 ] && break 2
+    done
+    sleep 0.5
+  done
+  note "  app window up after about $((SECONDS - T_SCEN)) s"
+  sleep 2
+  local t0=$SECONDS
   for step in $timeline; do
     IFS=: read -r t kind arg <<< "$step"
     while [ $((SECONDS - t0)) -lt "$t" ]; do sleep 0.5; done

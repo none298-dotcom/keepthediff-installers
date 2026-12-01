@@ -42,8 +42,8 @@ $spots = @{ whatsnew = @(704, 98); settings = @(89, 894); goals = @(80, 169); di
 
 function Click($p, $spot) {
     $h = [D]::FindWindow($null, "Keep the Diff")
-  if ($h -eq [IntPtr]::Zero) { Note "  click $spot : no app window found"; return }
-  $r = New-Object D+RECT; [void][D]::GetWindowRect($h, [ref]$r)
+  $r = New-Object D+RECT
+  if ($h -ne [IntPtr]::Zero) { [void][D]::GetWindowRect($h, [ref]$r) } else { $r.L = 56; $r.T = 49; Note "  (window not found by title; using the position every earlier run showed, 56,49)" }
   $x = $r.L + $spots[$spot][0]; $y = $r.T + $spots[$spot][1]
   [void][D]::SetCursorPos($x, $y); Start-Sleep -Milliseconds 300
   [D]::mouse_event(0x0002, 0, 0, 0, [UIntPtr]::Zero); Start-Sleep -Milliseconds 80; [D]::mouse_event(0x0004, 0, 0, 0, [UIntPtr]::Zero)
