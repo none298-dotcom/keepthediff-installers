@@ -9,11 +9,13 @@ curl -sS -o /dev/null -w "api.stripe.com GET: %{http_code} http%{http_version} i
 curl -sS -o /dev/null -D - -X OPTIONS https://api.stripe.com/v1/payment_pages/x/init -H 'Origin: https://checkout.stripe.com' -H 'Access-Control-Request-Method: POST' -H 'Access-Control-Request-Headers: content-type' | head -15 | tee -a "$OUT/summary.txt"
 ldconfig -p | grep -E "libsoup|glib-networking|libgnutls|libproxy" | head -5 | tee -a "$OUT/summary.txt"; ls /usr/lib/x86_64-linux-gnu/gio/modules 2>&1 | tee -a "$OUT/summary.txt"
 sudo apt-get install -y -qq gnutls-bin >/dev/null 2>&1
-for h in js.stripe.com api.stripe.com r.stripe.com checkout.stripe.com; do
+for h in js.stripe.com api.stripe.com errors.stripe.com; do
+  echo "--- openssl chain $h" | tee -a "$OUT/summary.txt"
+  timeout 15 openssl s_client -connect "$h:443" -servername "$h" -showcerts </dev/null 2>&1 | grep -E "^ *[0-9] s:|^ *i:|Verification|Verify return|depth" | head -14 | tee -a "$OUT/summary.txt"
   echo "--- gnutls-cli $h" | tee -a "$OUT/summary.txt"
-  timeout 15 gnutls-cli --logfile=/dev/null "$h" </dev/null 2>&1 | grep -E "Status:|Session ID|Protocol|Description|issuer|Issuer|Subject" | head -6 | tee -a "$OUT/summary.txt"
+  timeout 15 gnutls-cli "$h" </dev/null 2>&1 | head -45 | grep -v "^$" | cut -c1-200 | tee -a "$OUT/summary.txt"
 done
-getent ahosts api.stripe.com | head -4 | tee -a "$OUT/summary.txt"; getent ahosts js.stripe.com | head -4 | tee -a "$OUT/summary.txt"
+echo "--- ca store" | tee -a "$OUT/summary.txt"; ls /etc/ssl/certs | wc -l | tee -a "$OUT/summary.txt"; dpkg -l ca-certificates | tail -1 | tee -a "$OUT/summary.txt"
 variants=("base:")
 for v in "${variants[@]}"; do
   name=${v%%:*}; envs=${v#*:}
