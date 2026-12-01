@@ -32,7 +32,7 @@ if ($Seed) { Copy-Item $Seed (Join-Path $data "KeepTheDiff\state.json") -Force }
 $env:LOCALAPPDATA = $data
 $env:JAVA_TOOL_OPTIONS = "-Dkeepthediff.server=http://127.0.0.1:$port"
 $env:KTD_CHECKOUT_AUTOSAVE = "1"; $env:KTD_CHECKOUT_SIM = "stall,fast"
-$env:KTD_CHECKOUT_BROWSER_REAL_URL = "http://127.0.0.1:$port/page"; $env:KTD_OPEN_UPGRADE_AFTER = "8"; $env:KTD_CHECKOUT_REOPEN_AFTER = "26"
+$env:KTD_CHECKOUT_BROWSER_REAL_URL = "http://127.0.0.1:$port/page"; $env:KTD_OPEN_UPGRADE_AFTER = "8"; $env:KTD_CHECKOUT_REOPEN_AFTER = "45"
 $app = Start-Process -FilePath $AppExe -ArgumentList "--screen=goals", "--size=1100x940" -PassThru
 $t0 = Get-Date; $up = $false
 for ($i = 0; $i -lt 120 -and -not $up; $i++) {
@@ -41,14 +41,14 @@ for ($i = 0; $i -lt 120 -and -not $up; $i++) {
 Note "app window up: $up"
 $front = $false
 $script:again = $false
-for ($s = 0; $s -lt 45; $s++) {
+for ($s = 0; $s -lt 62; $s++) {
   $h = [F]::GetForegroundWindow(); $sb = New-Object System.Text.StringBuilder 256; [void][F]::GetWindowText($h, $sb, 256)
   $title = $sb.ToString()
   Note ("t+{0:00}s foreground: '{1}'" -f $s, $title)
   Shot ("frame-{0:00}" -f $s)
   if ($title -like "*KTD Proof Page*") { $front = $true; Note "BROWSER IN FRONT at t+$s s" }
-  if ($s -eq 20) { Note "driver: bringing the app back to the front so the fallback screen with the link is visible"; [void](New-Object -ComObject WScript.Shell).AppActivate("Keep the Diff") }
-  if ($s -ge 28 -and $title -like "*KTD Proof Page*" -and -not $script:again) { $script:again = $true; Note "BROWSER IN FRONT AGAIN after Open the page again at t+$s s" }
+  if ($s -eq 32) { Note "driver: bringing the app back to the front so the fallback screen with the link is visible"; [void](New-Object -ComObject WScript.Shell).AppActivate("Keep the Diff") }
+  if ($s -ge 44 -and $title -like "*KTD Proof Page*" -and -not $script:again) { $script:again = $true; Note "BROWSER IN FRONT AGAIN after Open the page again at t+$s s" }
   Start-Sleep -Seconds 1
 }
 Note "browser came to the front (foreground title contained the page title): $front"
