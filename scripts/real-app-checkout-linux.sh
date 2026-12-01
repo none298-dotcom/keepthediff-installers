@@ -12,7 +12,7 @@ openbox >/dev/null 2>&1 & sleep 2
 DATA="${RUNNER_TEMP:-/tmp}/ktd-data"
 
 # Where things are, measured from the top-left of the app window's CONTENT (the same on every platform: the window is --size=1100x940).
-declare -A SPOT=( [whatsnew]="704 68" [settings]="89 864" [goals]="80 139" [diffs]="78 191" )
+declare -A SPOT=( [whatsnew]="704 47" [settings]="89 843" [goals]="80 118" [diffs]="78 170" )
 click() {  # <spot>
   local id geo x y
   for id in $(xdotool search --name "Keep the Diff"); do
