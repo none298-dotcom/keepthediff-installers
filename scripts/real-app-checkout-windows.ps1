@@ -115,5 +115,6 @@ Paid "attach-fail" @{ KTD_CHECKOUT_PAID_EMAIL = "paid@example.com"; KTD_CHECKOUT
 Scenario "enabled-window" ($basePaid + @{ KTD_CHECKOUT_PAID_EMAIL = "paid@example.com"; KTD_CHECKOUT_SIGNED_EMAIL = "signed@example.com"; KTD_CHECKOUT_ATTACH = "ok"; KTD_CHECKOUT_SCRIPT = $finish }) "premium" ("6:shot:window-open 10:shot:successful-checkout " + $enabledTail)
 # (i) the forced browser path: the window never loads, the browser is stubbed, then the (simulated) confirmation arrives.
 if (Test-Path $stub) { Remove-Item $stub }
-Scenario "enabled-browser" ($basePaid + @{ KTD_CHECKOUT_SIM = "paid,stall,fast"; KTD_CHECKOUT_BROWSER_STUB = $stub; KTD_CHECKOUT_PAID_EMAIL = "paid@example.com"; KTD_CHECKOUT_SIGNED_EMAIL = "signed@example.com"; KTD_CHECKOUT_ATTACH = "ok"; KTD_CHECKOUT_SCRIPT = $finish }) "premium" ("3:shot:browser-fallback 8:shot:successful-checkout " + $enabledTail)
+$eb = $basePaid.Clone(); $eb["KTD_CHECKOUT_SIM"] = "paid,stall,fast"
+Scenario "enabled-browser" ($eb + @{ KTD_CHECKOUT_BROWSER_STUB = $stub; KTD_CHECKOUT_PAID_EMAIL = "paid@example.com"; KTD_CHECKOUT_SIGNED_EMAIL = "signed@example.com"; KTD_CHECKOUT_ATTACH = "ok"; KTD_CHECKOUT_SCRIPT = $finish }) "premium" ("3:shot:browser-fallback 8:shot:successful-checkout " + $enabledTail)
 Note "done"
