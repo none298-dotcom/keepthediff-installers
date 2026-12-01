@@ -88,6 +88,11 @@ jobs:
           mkdir -p build
           gcc -O2 -Wall -Wextra -Wno-unused-parameter ${{ inputs.debug == 'true' && '-DKTD_DEBUG' || '' }} android/desktop/linux-checkout/ktd-checkout.c $(pkg-config --cflags --libs gtk+-3.0 webkit2gtk-4.1) -o build/ktd-checkout
           strip build/ktd-checkout; ls -l build/ktd-checkout; ldd build/ktd-checkout | grep -E "webkit|gtk-3|javascriptcore"
+      - name: Diagnosis, only when asked (debug build)
+        if: ${{ inputs.debug == 'true' && matrix.os == 'ubuntu-24.04' }}
+        env:
+          LIBGL_ALWAYS_SOFTWARE: "1"
+        run: xvfb-run -a -s "-screen 0 1600x1000x24" ci/scripts/checkout-window-linux-diag.sh build/ktd-checkout diag
       - name: Run it against a real Checkout page and photograph it
         env:
           LIBGL_ALWAYS_SOFTWARE: "1"
@@ -96,4 +101,6 @@ jobs:
         if: always()
         with:
           name: checkout-window-linux-${{ matrix.os }}
-          path: shots/
+          path: |
+            shots/
+            diag/

@@ -259,6 +259,31 @@ jobs:
         shell: pwsh
         run: ./android/desktop/windows-notify/build.ps1 -OutDir "$env:RUNNER_TEMP\notify-build" -Stage
 
+      # The in-app payment window (owner, 2026-12-01): KtdCheckout.exe shows the hosted Stripe Checkout page in a window of
+      # its own (WebView2), so the direct AND the Store build never send anybody to a browser to pay. Built, signed with the
+      # same identity as the installer, and staged like the push helper. Source: android/desktop/windows-checkout.
+      - name: Build the payment window helper
+        shell: pwsh
+        run: ./android/desktop/windows-checkout/build.ps1 -OutDir "$env:RUNNER_TEMP\checkout-build"
+
+      - name: Sign the payment window helper (Azure Trusted Signing)
+        if: ${{ env.AZURE_CLIENT_ID != '' }}
+        uses: azure/trusted-signing-action@1d365fec12862c4aa68fcac418143d73f0cea293 # v0
+        with:
+          azure-tenant-id: ${{ env.AZURE_TENANT_ID }}
+          azure-client-id: ${{ env.AZURE_CLIENT_ID }}
+          endpoint: https://eus.codesigning.azure.net/
+          trusted-signing-account-name: mlcsigning
+          certificate-profile-name: mlc-public-trust
+          files: ${{ runner.temp }}\checkout-build\checkout\KtdCheckout.exe
+          file-digest: SHA256
+          timestamp-rfc3161: http://timestamp.acs.microsoft.com
+          timestamp-digest: SHA256
+
+      - name: Stage the payment window helper into the app resources
+        shell: pwsh
+        run: ./android/desktop/windows-checkout/build.ps1 -OutDir "$env:RUNNER_TEMP\checkout-build" -Stage
+
       # The Azure session is not needed again until the installer is signed, so it does not sit
       # beside the Gradle build.
       - name: Stage the widget into the app resources
@@ -301,6 +326,12 @@ jobs:
             if (-not (Test-Path (Join-Path $widget $f))) { throw "The staged widget folder has no $f" }
           }
           Write-Host "staged widget: $((Get-ChildItem $widget -Recurse -File).Count) files"
+
+      - name: Assert the staged payment window helper is complete
+        shell: pwsh
+        run: |
+          if (-not (Test-Path "android/desktop/resources/windows/checkout/KtdCheckout.exe")) { throw "The staged payment window folder has no KtdCheckout.exe" }
+          Write-Host "staged payment window helper: $((Get-ChildItem android/desktop/resources/windows/checkout -Recurse -File).Count) files"
 
       - name: Assert the staged push helper is complete
         shell: pwsh
@@ -660,6 +691,27 @@ jobs:
           $sig = Get-AuthenticodeSignature $helper.FullName
           Write-Host "helper: $($helper.FullName), signature: $($sig.Status) ($($sig.SignerCertificate.Subject))"
           if ("${{ env.AZURE_CLIENT_ID }}" -ne "" -and $sig.Status -ne 'Valid') { Write-Host "::error::KtdNotify.exe is not validly signed."; exit 1 }
+
+      # The payment window helper must ship INSIDE the installed app, validly signed, and must RUN from there. The run is the
+      # refusal path (an address that is not Stripe's or ours exits 11 before any window), which proves the installed copy
+      # starts without a console and speaks the protocol. Showing a real Checkout page is proven by checkout-window-verify.yml.
+      - name: Assert the payment window helper is in the installed app, signed, and starts
+        shell: powershell
+        run: |
+          $app = "${{ steps.launch.outputs.exe }}"
+          $dir = Split-Path $app -Parent
+          $helper = Get-ChildItem $dir -Recurse -Filter KtdCheckout.exe -EA SilentlyContinue | Select-Object -First 1
+          if (-not $helper) { Write-Host "::error::KtdCheckout.exe is not inside the installed app ($dir). Payment would fall back to the browser."; exit 1 }
+          $sig = Get-AuthenticodeSignature $helper.FullName
+          Write-Host "payment helper: $($helper.FullName), signature: $($sig.Status) ($($sig.SignerCertificate.Subject))"
+          if ("${{ env.AZURE_CLIENT_ID }}" -ne "" -and $sig.Status -ne 'Valid') { Write-Host "::error::KtdCheckout.exe is not validly signed."; exit 1 }
+          $psi = New-Object System.Diagnostics.ProcessStartInfo $helper.FullName
+          $psi.RedirectStandardInput = $true; $psi.RedirectStandardOutput = $true; $psi.UseShellExecute = $false
+          $p = [System.Diagnostics.Process]::Start($psi)
+          $p.StandardInput.WriteLine("https://evil.example.com/pay"); $p.StandardInput.WriteLine("start"); $p.StandardInput.Flush()
+          $said = $p.StandardOutput.ReadToEnd(); [void]$p.WaitForExit(20000)
+          Write-Host "payment helper refusal: exit $($p.ExitCode), said '$($said.Trim())'"
+          if ($p.ExitCode -ne 11) { Write-Host "::error::The installed payment helper did not refuse a foreign address (exit $($p.ExitCode))."; exit 1 }
 
       # The taskbar and Start menu right-click list. The app builds it in the background through
       # PowerShell and COM, and writes jumplist.log only when that fails. Windows stores the result

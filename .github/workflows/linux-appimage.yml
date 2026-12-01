@@ -59,6 +59,20 @@ jobs:
           echo "$APPIMAGETOOL_SHA256  appimagetool" | sha256sum -c -
           chmod +x appimagetool
 
+      # The in-app payment window (owner, 2026-12-01): ktd-checkout shows the hosted Stripe Checkout page in a GTK window of its
+      # own. It links the computer's own GTK 3 and WebKitGTK 4.1 (not bundled: they are shared libraries the system keeps patched, and
+      # bundling WebKitGTK would add well over 100 MB). Where they are missing the app falls back to the browser. Built here on
+      # 22.04 so it runs on 22.04 and newer, like the AppImage. Staged into the app's resources, which the build copies in.
+      - name: Build the payment window helper
+        run: |
+          set -euo pipefail
+          sudo apt-get install -y -qq build-essential pkg-config libgtk-3-dev libwebkit2gtk-4.1-dev
+          mkdir -p android/desktop/resources/linux/checkout
+          gcc -O2 -Wall -Wextra -Wno-unused-parameter android/desktop/linux-checkout/ktd-checkout.c $(pkg-config --cflags --libs gtk+-3.0 webkit2gtk-4.1) -o android/desktop/resources/linux/checkout/ktd-checkout
+          strip android/desktop/resources/linux/checkout/ktd-checkout
+          chmod +x android/desktop/resources/linux/checkout/ktd-checkout
+          ls -l android/desktop/resources/linux/checkout/
+
       - name: Build the app folder
         working-directory: android
         # `direct`: the website download, with the in-app updater (a Flathub copy never runs it).
@@ -79,6 +93,9 @@ jobs:
           mv "$app/lib/app/Keep the Diff.cfg" "$app/lib/app/keep-the-diff.cfg"
           if [ -f "$app/lib/Keep the Diff.png" ]; then mv "$app/lib/Keep the Diff.png" "$app/lib/keep-the-diff.png"; fi
           test -x "$app/bin/keep-the-diff"
+          helper=$(find "$app" -name ktd-checkout -type f | head -1)
+          test -n "$helper" && test -x "$helper" || { echo "::error::the payment window helper is not inside the app folder, payment would fall back to the browser"; exit 1; }
+          echo "payment window helper inside the app: $helper"
 
           mkdir -p dist
           tar -C "$(dirname "$app")" -czf "dist/keep-the-diff-$version-linux-x86_64.tar.gz" keep-the-diff
