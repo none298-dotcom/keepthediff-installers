@@ -11,27 +11,44 @@ note() { echo "$*" | tee -a "$OUT/results.txt"; }
 openbox >/dev/null 2>&1 & sleep 2
 DATA="${RUNNER_TEMP:-/tmp}/ktd-data"
 
-scenario() {  # <name> "<shot seconds>" VAR=val ...
-  local name=$1 shots=$2; shift 2
-  note "== scenario $name : $*, shots at $shots s"
+# Where things are, measured from the top-left of the app window's CONTENT (the same on every platform: the window is --size=1100x940).
+declare -A SPOT=( [whatsnew]="704 68" [settings]="89 784" [goals]="80 139" [diffs]="78 191" )
+click() {  # <spot>
+  local id geo x y
+  for id in $(xdotool search --name "Keep the Diff"); do
+    geo=$(xdotool getwindowgeometry --shell "$id" 2>/dev/null); eval "$geo"
+    [ "${WIDTH:-0}" -gt 800 ] && break
+  done
+  read -r dx dy <<< "${SPOT[$1]}"
+  x=$((X + dx)); y=$((Y + dy))
+  xdotool mousemove "$x" "$y"; sleep 0.3; xdotool click 1
+  note "  click $1 at screen $x,$y (window content origin $X,$Y)"
+}
+
+scenario() {  # <name> <screen> "<timeline: seconds:shot:name or seconds:click:spot ...>" VAR=val ...
+  local name=$1 screen=$2 timeline=$3; shift 3
+  note "== scenario $name : $*, screen $screen"
   rm -rf "$DATA"; mkdir -p "$DATA/.local/share/KeepTheDiff"
   [ -n "$SEED" ] && cp "$SEED" "$DATA/.local/share/KeepTheDiff/state.json"
-  env HOME="$DATA" XDG_DATA_HOME="$DATA/.local/share" LIBGL_ALWAYS_SOFTWARE=1 "$@" "$APP" --screen=premium --size=1100x860 > "$OUT/$name-app.log" 2>&1 &
-  local pid=$! t0=$SECONDS
-  for s in $shots; do
-    while [ $((SECONDS - t0)) -lt "$s" ]; do sleep 0.5; done
-    if ! kill -0 "$pid" 2>/dev/null; then note "the app exited before $s s"; break; fi
-    import -window root "$OUT/$name-$(printf %02d "$s")s.png"
+  env HOME="$DATA" XDG_DATA_HOME="$DATA/.local/share" LIBGL_ALWAYS_SOFTWARE=1 "$@" "$APP" --screen="$screen" --size=1100x940 > "$OUT/$name-app.log" 2>&1 &
+  local pid=$! t0=$SECONDS step t kind arg
+  for step in $timeline; do
+    IFS=: read -r t kind arg <<< "$step"
+    while [ $((SECONDS - t0)) -lt "$t" ]; do sleep 0.5; done
+    if ! kill -0 "$pid" 2>/dev/null; then note "the app exited before $t s"; break; fi
+    if [ "$kind" = shot ]; then import -window root "$OUT/$name-$arg.png"; else click "$arg"; fi
   done
-  pgrep -x ktd-checkout >/dev/null && note "payment helper present at the end"
   pkill -P "$pid" 2>/dev/null; kill "$pid" 2>/dev/null; sleep 4
   pgrep -x ktd-checkout >/dev/null && { note "payment helper after the app was stopped: STILL RUNNING"; pkill -x ktd-checkout; } || note "payment helper after the app was stopped: gone"
   pkill -f "Keep the Diff" 2>/dev/null; sleep 1
 }
+shots() { local o=""; for t in "$@"; do o="$o $t:shot:$(printf %02d "$t")s"; done; echo "$o"; }
 
 STUB="${RUNNER_TEMP:-/tmp}/browser-stub.txt"; rm -f "$STUB"
-scenario live "7 11 16 24" KTD_CHECKOUT_AUTOSAVE=1
-scenario stall "7 10 13 17" KTD_CHECKOUT_AUTOSAVE=1 KTD_CHECKOUT_SIM=stall,fast KTD_CHECKOUT_BROWSER_STUB="$STUB"
+scenario before goals "8:shot:goals 9:click:settings 11:shot:settings 12:click:diffs 14:shot:home"
+scenario live premium "$(shots 7 11 16 24)" KTD_CHECKOUT_AUTOSAVE=1
+scenario stall premium "$(shots 7 10 13 17)" KTD_CHECKOUT_AUTOSAVE=1 KTD_CHECKOUT_SIM=stall,fast KTD_CHECKOUT_BROWSER_STUB="$STUB"
 note "browser stub file written: $([ -f "$STUB" ] && echo true || echo false)"
-scenario paid "8 12 16 20 24 28 32 36 40 44 48" KTD_CHECKOUT_AUTOSAVE=1 KTD_CHECKOUT_SIM=paid KTD_CHECKOUT_PAID_EMAIL=paid@example.com KTD_CHECKOUT_SIGNED_EMAIL=signed@example.com KTD_CHECKOUT_ATTACH=ok KTD_CHECKOUT_SCRIPT=stars,reviewclose,close,back,maybe_later,done
+# PAID: the server's answer is simulated; the email send is the app's real install-link call, to a reserved example.com address.
+scenario paid premium "$(shots 8 12 16 20 24 28 32 36 40 44 48 52) 56:click:whatsnew 58:shot:after-home 59:click:settings 61:shot:after-settings 62:click:goals 64:shot:after-goals" KTD_CHECKOUT_AUTOSAVE=1 KTD_CHECKOUT_SIM=paid KTD_CHECKOUT_PAID_EMAIL=paid@example.com KTD_CHECKOUT_SIGNED_EMAIL=signed@example.com KTD_CHECKOUT_ATTACH=ok KTD_CHECKOUT_SCRIPT=stars,reviewclose,email=ci-test@example.com,send,close,maybe_later,yes,done
 note done

@@ -80,7 +80,7 @@ jobs:
       - name: Libraries, a virtual screen and a window manager
         run: |
           sudo apt-get update -qq
-          sudo apt-get install -y -qq build-essential pkg-config libgtk-3-dev libwebkit2gtk-4.1-dev xvfb openbox imagemagick fonts-dejavu fonts-noto-core
+          sudo apt-get install -y -qq build-essential pkg-config libgtk-3-dev libwebkit2gtk-4.1-dev xvfb openbox imagemagick xdotool fonts-dejavu fonts-noto-core
       - name: Build the payment window helper and stage it
         run: |
           mkdir -p android/desktop/resources/linux/checkout
@@ -95,7 +95,7 @@ jobs:
           app="android/desktop/build/compose/binaries/main/app/Keep the Diff"
           find "$app" -name ktd-checkout -type f -exec chmod +x {} +   # the build drops the execute bit
           python3 tools/seed/refresh_windows_seed.py --apply --file tools/seed/windows/en-US.json
-          xvfb-run -a -s "-screen 0 1600x1000x24" ci/scripts/real-app-checkout-linux.sh "$app/bin/Keep the Diff" shots "$PWD/tools/seed/windows/en-US.json"
+          xvfb-run -a -s "-screen 0 1600x1200x24" ci/scripts/real-app-checkout-linux.sh "$app/bin/Keep the Diff" shots "$PWD/tools/seed/windows/en-US.json"
       - uses: actions/upload-artifact@043fb46d1a93c77aae656e7c1c64a875d1fc6a0a # v7
         if: always()
         with:
