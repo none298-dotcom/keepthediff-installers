@@ -38,7 +38,7 @@ function Reseed {
 }
 
 # Where things are, measured from the top-left of the app window's outer frame (the same on every platform: the window is --size=1100x940).
-$spots = @{ whatsnew = @(704, 98); settings = @(89, 894); goals = @(80, 169); diffs = @(78, 221) }
+$spots = @{ whatsnew = @(704, 98); settings = @(89, 894); goals = @(80, 169); diffs = @(78, 221); history = @(85, 273) }
 
 function Click($p, $spot) {
     $h = [D]::FindWindow($null, "Keep the Diff")
@@ -59,7 +59,8 @@ function Scenario($name, $envs, $screen, $timeline) {
   foreach ($k in $envs.Keys) { $saved[$k] = [Environment]::GetEnvironmentVariable($k); [Environment]::SetEnvironmentVariable($k, $envs[$k]) }
   $p = Start-Process -FilePath $AppExe -ArgumentList "--screen=$screen", "--size=1100x940" -PassThru
   $t0 = Get-Date
-  foreach ($step in $timeline) {
+  foreach ($item in ($timeline -split " " | Where-Object { $_ })) {
+    $parts = $item -split ":"; $step = @([int]$parts[0], $parts[1], $parts[2])
     $wait = $step[0] - ((Get-Date) - $t0).TotalSeconds
     if ($wait -gt 0) { Start-Sleep -Seconds $wait }
     if ($p.HasExited) { Note "the app exited (code $($p.ExitCode)) before $($step[0]) s"; break }
@@ -73,19 +74,46 @@ function Scenario($name, $envs, $screen, $timeline) {
   $left | Stop-Process -Force -ErrorAction SilentlyContinue
   foreach ($k in $envs.Keys) { [Environment]::SetEnvironmentVariable($k, $saved[$k]) }
 }
-function Shots($times) { $times | ForEach-Object { , @($_, "shot", ("{0:00}s" -f $_)) } }
+function Shots($times) { ($times | ForEach-Object { "{0}:shot:{0:00}s" -f $_ }) -join " " }
 
 $stub = Join-Path $env:RUNNER_TEMP "browser-stub.txt"
-$stub = Join-Path $env:RUNNER_TEMP "browser-stub.txt"
-# BEFORE: the free app, three screens (locked rows, the green button).
-Scenario "before" @{} "goals" (@(,@(8, "shot", "goals-with-whats-new")) + @(,@(9, "click", "whatsnew")) + @(,@(11, "shot", "goals")) + @(,@(12, "click", "settings")) + @(,@(14, "shot", "settings")) + @(,@(15, "click", "diffs")) + @(,@(17, "shot", "home")))
-Scenario "live" @{ KTD_CHECKOUT_AUTOSAVE = "1" } "premium" (Shots @(5, 8, 12, 20))
+$basePaid = @{ KTD_CHECKOUT_AUTOSAVE = "1"; KTD_CHECKOUT_SIM = "paid"; KTD_CHECKOUT_SEND = "ok" }
+function Paid($name, $extra, $script, $shots) {
+  $e = $basePaid.Clone(); foreach ($k in $extra.Keys) { $e[$k] = $extra[$k] }
+  if ($script) { $e["KTD_CHECKOUT_SCRIPT"] = $script }
+  Scenario $name $e "premium" (Shots $shots)
+}
+$enabledTail = "38:click:whatsnew 40:shot:after-home 41:click:settings 43:shot:after-settings 44:click:goals 46:shot:after-goals 47:click:history 49:shot:after-history"
+$finish = "email=ci-test@example.com,send,close,maybe_later,yes,done"
+
+# BEFORE: the free app. Goals, Settings, History.
+Scenario "before" @{} "goals" "8:shot:goals-with-whats-new 9:click:whatsnew 11:shot:goals 12:click:settings 14:shot:settings 15:click:history 17:shot:history 18:click:diffs 20:shot:home"
+# Loading Checkout (bounce), the real Stripe page over the real app.
+Scenario "live" @{ KTD_CHECKOUT_AUTOSAVE = "1" } "premium" (Shots @(1, 3, 6, 12, 20))
+# Reload, and the browser fallback (browser stubbed).
 if (Test-Path $stub) { Remove-Item $stub }
-Scenario "stall" @{ KTD_CHECKOUT_AUTOSAVE = "1"; KTD_CHECKOUT_SIM = "stall,fast"; KTD_CHECKOUT_BROWSER_STUB = $stub } "premium" (Shots @(5, 7, 10, 14))
+Scenario "stall" @{ KTD_CHECKOUT_AUTOSAVE = "1"; KTD_CHECKOUT_SIM = "stall,fast"; KTD_CHECKOUT_BROWSER_STUB = $stub } "premium" (Shots @(1, 2, 3, 5, 8))
 Note "browser stub file written: $(Test-Path $stub)"
-# PAID (simulated server answer; the email send is the app's real install-link call, to a reserved example.com address).
-$walk = @(Shots @(6, 10, 14, 18, 22, 26, 30, 34, 38, 42, 46, 50)) + @(,@(54, "click", "whatsnew")) + @(,@(56, "shot", "after-home")) + @(,@(57, "click", "settings")) + @(,@(59, "shot", "after-settings")) + @(,@(60, "click", "goals")) + @(,@(62, "shot", "after-goals"))
-Scenario "paid" @{ KTD_CHECKOUT_AUTOSAVE = "1"; KTD_CHECKOUT_SIM = "paid"; KTD_CHECKOUT_PAID_EMAIL = "paid@example.com"; KTD_CHECKOUT_SIGNED_EMAIL = "signed@example.com"; KTD_CHECKOUT_ATTACH = "ok"; KTD_CHECKOUT_SCRIPT = "stars,reviewclose,email=ci-test@example.com,send,close,maybe_later,yes,done" } "premium" $walk
-# Thank you with the paid address only (no signed-in address, no script): the email field should be prefilled from the payment.
-Scenario "paidprefill" @{ KTD_CHECKOUT_AUTOSAVE = "1"; KTD_CHECKOUT_SIM = "paid"; KTD_CHECKOUT_PAID_EMAIL = "paid@example.com" } "premium" (Shots @(8, 12, 16))
+# Thank you variants: (a) walk-through name, (b) paid first name only, (c) no name, (d) paid address prefilled.
+Paid "ty-a-walkname" @{ KTD_CHECKOUT_WALK_NAME = "Sam"; KTD_CHECKOUT_PAID_EMAIL = "paid@example.com" } $null @(8, 11)
+Paid "ty-b-paidname" @{ KTD_CHECKOUT_PAID_FIRST_NAME = "Jamie"; KTD_CHECKOUT_PAID_EMAIL = "paid@example.com" } $null @(11)
+Paid "ty-c-noname" @{} $null @(11)
+Paid "ty-d-prefill" @{ KTD_CHECKOUT_PAID_EMAIL = "paid@example.com" } $null @(11)
+# Stars, the review page opened from it and closed back.
+Paid "review" @{ KTD_CHECKOUT_PAID_EMAIL = "paid@example.com" } "stars,reviewclose" @(14, 18)
+# After Send (Sent, Send Again).
+Paid "sent" @{} "email=ci-test@example.com,send" @(15, 19)
+# Are-you-sure: page 1 (neither done), page 2 (review done, asks for email), page 3 (email done, asks for review).
+Paid "sure1" @{} "close" @(14)
+Paid "sure2" @{} "reviewdone,close" @(14, 18)
+Paid "sure3" @{} "email=ci-test@example.com,send,close" @(18, 22)
+# Attach page: ask, success, failed.
+Paid "attach-ok" @{ KTD_CHECKOUT_PAID_EMAIL = "paid@example.com"; KTD_CHECKOUT_SIGNED_EMAIL = "signed@example.com"; KTD_CHECKOUT_ATTACH = "ok" } "email=ci-test@example.com,send,close,maybe_later,yes" @(26, 29, 32)
+Paid "attach-fail" @{ KTD_CHECKOUT_PAID_EMAIL = "paid@example.com"; KTD_CHECKOUT_SIGNED_EMAIL = "signed@example.com"; KTD_CHECKOUT_ATTACH = "fail" } "email=ci-test@example.com,send,close,maybe_later,yes" @(26, 29, 32)
+# The fully enabled app after BOTH completion paths.
+# (ii) the in-app window path: the payment window is open when the (simulated) confirmation arrives.
+Scenario "enabled-window" ($basePaid + @{ KTD_CHECKOUT_PAID_EMAIL = "paid@example.com"; KTD_CHECKOUT_SIGNED_EMAIL = "signed@example.com"; KTD_CHECKOUT_ATTACH = "ok"; KTD_CHECKOUT_SCRIPT = $finish }) "premium" ("6:shot:window-open 10:shot:successful-checkout " + $enabledTail)
+# (i) the forced browser path: the window never loads, the browser is stubbed, then the (simulated) confirmation arrives.
+if (Test-Path $stub) { Remove-Item $stub }
+Scenario "enabled-browser" ($basePaid + @{ KTD_CHECKOUT_SIM = "paid,stall,fast"; KTD_CHECKOUT_BROWSER_STUB = $stub; KTD_CHECKOUT_PAID_EMAIL = "paid@example.com"; KTD_CHECKOUT_SIGNED_EMAIL = "signed@example.com"; KTD_CHECKOUT_ATTACH = "ok"; KTD_CHECKOUT_SCRIPT = $finish }) "premium" ("3:shot:browser-fallback 8:shot:successful-checkout " + $enabledTail)
 Note "done"

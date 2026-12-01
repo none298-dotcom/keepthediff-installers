@@ -12,7 +12,7 @@ openbox >/dev/null 2>&1 & sleep 2
 DATA="${RUNNER_TEMP:-/tmp}/ktd-data"
 
 # Where things are, measured from the top-left of the app window's CONTENT (the same on every platform: the window is --size=1100x940).
-declare -A SPOT=( [whatsnew]="704 47" [settings]="89 843" [goals]="80 118" [diffs]="78 170" )
+declare -A SPOT=( [whatsnew]="704 47" [settings]="89 843" [goals]="80 118" [diffs]="78 170" [history]="85 222" )
 click() {  # <spot>
   local id geo x y
   for id in $(xdotool search --name "Keep the Diff"); do
@@ -56,11 +56,34 @@ scenario() {  # <name> <screen> "<timeline: seconds:shot:name or seconds:click:s
 shots() { local o=""; for t in "$@"; do o="$o $t:shot:$(printf %02d "$t")s"; done; echo "$o"; }
 
 STUB="${RUNNER_TEMP:-/tmp}/browser-stub.txt"; rm -f "$STUB"
-scenario before goals "8:shot:goals-with-whats-new 9:click:whatsnew 11:shot:goals 12:click:settings 14:shot:settings 15:click:diffs 17:shot:home"
-scenario live premium "$(shots 1 3 6 11 16 24)" KTD_CHECKOUT_AUTOSAVE=1
+BASE="KTD_CHECKOUT_AUTOSAVE=1 KTD_CHECKOUT_SIM=paid KTD_CHECKOUT_SEND=ok"
+paid() {  # <name> "<script>" "<shot seconds>" VAR=val ...
+  local name=$1 script=$2 shotlist=$3; shift 3
+  local extra=()
+  [ -n "$script" ] && extra=("KTD_CHECKOUT_SCRIPT=$script")
+  scenario "$name" premium "$(shots $shotlist)" $BASE "${extra[@]}" "$@"
+}
+ENABLED="38:click:whatsnew 40:shot:after-home 41:click:settings 43:shot:after-settings 44:click:goals 46:shot:after-goals 47:click:history 49:shot:after-history"
+FINISH="email=ci-test@example.com,send,close,maybe_later,yes,done"
+
+scenario before goals "8:shot:goals-with-whats-new 9:click:whatsnew 11:shot:goals 12:click:settings 14:shot:settings 15:click:history 17:shot:history 18:click:diffs 20:shot:home"
+scenario live premium "$(shots 1 3 6 12 20 28)" KTD_CHECKOUT_AUTOSAVE=1
 scenario stall premium "$(shots 1 2 3 5 8)" KTD_CHECKOUT_AUTOSAVE=1 KTD_CHECKOUT_SIM=stall,fast KTD_CHECKOUT_BROWSER_STUB="$STUB"
 note "browser stub file written: $([ -f "$STUB" ] && echo true || echo false)"
-# PAID: the server's answer is simulated; the email send is the app's real install-link call, to a reserved example.com address.
-scenario paid premium "$(shots 8 12 16 20 24 28 32 36 40 44 48 52) 56:click:whatsnew 58:shot:after-home 59:click:settings 61:shot:after-settings 62:click:goals 64:shot:after-goals" KTD_CHECKOUT_AUTOSAVE=1 KTD_CHECKOUT_SIM=paid KTD_CHECKOUT_PAID_EMAIL=paid@example.com KTD_CHECKOUT_SIGNED_EMAIL=signed@example.com KTD_CHECKOUT_ATTACH=ok KTD_CHECKOUT_SCRIPT=stars,reviewclose,email=ci-test@example.com,send,close,maybe_later,yes,done
-scenario paidprefill premium "$(shots 8 12 16)" KTD_CHECKOUT_AUTOSAVE=1 KTD_CHECKOUT_SIM=paid KTD_CHECKOUT_PAID_EMAIL=paid@example.com
+paid ty-a-walkname "" "8 11" KTD_CHECKOUT_WALK_NAME=Sam KTD_CHECKOUT_PAID_EMAIL=paid@example.com
+paid ty-b-paidname "" "11" KTD_CHECKOUT_PAID_FIRST_NAME=Jamie KTD_CHECKOUT_PAID_EMAIL=paid@example.com
+paid ty-c-noname "" "11"
+paid ty-d-prefill "" "11" KTD_CHECKOUT_PAID_EMAIL=paid@example.com
+paid review "stars,reviewclose" "14 18" KTD_CHECKOUT_PAID_EMAIL=paid@example.com
+paid sent "email=ci-test@example.com,send" "15 19"
+paid sure1 "close" "14"
+paid sure2 "reviewdone,close" "14 18"
+paid sure3 "email=ci-test@example.com,send,close" "18 22"
+paid attach-ok "email=ci-test@example.com,send,close,maybe_later,yes" "26 29 32" KTD_CHECKOUT_PAID_EMAIL=paid@example.com KTD_CHECKOUT_SIGNED_EMAIL=signed@example.com KTD_CHECKOUT_ATTACH=ok
+paid attach-fail "email=ci-test@example.com,send,close,maybe_later,yes" "26 29 32" KTD_CHECKOUT_PAID_EMAIL=paid@example.com KTD_CHECKOUT_SIGNED_EMAIL=signed@example.com KTD_CHECKOUT_ATTACH=fail
+# (ii) the in-app window path: the payment window is open when the (simulated) confirmation arrives.
+scenario enabled-window premium "6:shot:window-open 10:shot:successful-checkout $ENABLED" $BASE KTD_CHECKOUT_PAID_EMAIL=paid@example.com KTD_CHECKOUT_SIGNED_EMAIL=signed@example.com KTD_CHECKOUT_ATTACH=ok KTD_CHECKOUT_SCRIPT=$FINISH
+# (i) the forced browser path: the window never loads, the browser is stubbed, then the (simulated) confirmation arrives.
+rm -f "$STUB"
+scenario enabled-browser premium "3:shot:browser-fallback 8:shot:successful-checkout $ENABLED" KTD_CHECKOUT_AUTOSAVE=1 KTD_CHECKOUT_SIM=paid,stall,fast KTD_CHECKOUT_SEND=ok KTD_CHECKOUT_BROWSER_STUB="$STUB" KTD_CHECKOUT_PAID_EMAIL=paid@example.com KTD_CHECKOUT_SIGNED_EMAIL=signed@example.com KTD_CHECKOUT_ATTACH=ok KTD_CHECKOUT_SCRIPT=$FINISH
 note done
