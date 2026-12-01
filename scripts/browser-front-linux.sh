@@ -23,7 +23,7 @@ for m in x-scheme-handler/http x-scheme-handler/https text/html; do HOME="$DATA"
 export BROWSER="$BR %s"
 note "default for http now: $(HOME="$DATA" xdg-mime query default x-scheme-handler/http 2>&1)"
 env HOME="$DATA" XDG_DATA_HOME="$DATA/.local/share" LIBGL_ALWAYS_SOFTWARE=1 JAVA_TOOL_OPTIONS="-Dkeepthediff.server=http://127.0.0.1:$PORT" \
-  KTD_CHECKOUT_AUTOSAVE=1 KTD_CHECKOUT_SIM=stall,fast KTD_CHECKOUT_BROWSER_REAL_URL="http://127.0.0.1:$PORT/page" KTD_OPEN_UPGRADE_AFTER=8 KTD_CHECKOUT_REOPEN_AFTER=45 \
+  KTD_CHECKOUT_AUTOSAVE=1 KTD_CHECKOUT_SIM=stall,fast KTD_CHECKOUT_BROWSER_REAL_URL="http://127.0.0.1:$PORT/page" KTD_OPEN_UPGRADE_AFTER=8 KTD_CHECKOUT_REOPEN_AFTER=24 \
   "$APP" --screen=goals --size=1100x940 > "$OUT/app.log" 2>&1 &
 APID=$!
 active_title() { local id; id=$(xprop -root _NET_ACTIVE_WINDOW 2>/dev/null | awk '{print $NF}'); xprop -id "$id" _NET_WM_NAME WM_NAME 2>/dev/null | head -1 | sed 's/^[^=]*= *//'; }
@@ -31,12 +31,13 @@ all_titles() { for id in $(xprop -root _NET_CLIENT_LIST 2>/dev/null | sed 's/.*#
 for _ in $(seq 1 180); do xprop -root _NET_CLIENT_LIST 2>/dev/null | grep -q . && all_titles | grep -q "Keep the Diff" && break; sleep 0.5; done
 note "app window up"
 FRONT=no
-for s in $(seq 0 61); do
+for s in $(seq 0 85); do
   T=$(active_title); note "t+$(printf %02d $s)s active: $T | all: $(all_titles)"
   import -window root "$OUT/frame-$(printf %02d $s).png"
   case "$T" in *"KTD Proof Page"*) [ $FRONT = no ] && note "BROWSER IN FRONT at t+$s s"; FRONT=yes;; esac
-  if [ $s -eq 32 ]; then note "driver: bringing the app back to the front so the fallback screen with the link is visible"; W=$(command -v wmctrl || echo /usr/bin/wmctrl.off); "$W" -a "Keep the Diff" 2>/dev/null; fi
-  if [ $s -ge 44 ]; then case "$T" in *"KTD Proof Page"*) [ "${AGAIN:-}" = 1 ] || note "BROWSER IN FRONT AGAIN after Open the page again at t+$s s"; AGAIN=1;; esac; fi
+  if [ -z "${FIRST:-}" ] && all_titles | grep -q "KTD Proof Page"; then FIRST=$s; note "first open seen at t+$s s"; fi
+  if [ -n "${FIRST:-}" ] && [ $s -eq $((FIRST+8)) ]; then note "driver: bringing the app back to the front so the fallback screen with the link is visible"; W=$(command -v wmctrl || echo /usr/bin/wmctrl.off); "$W" -a "Keep the Diff" 2>/dev/null; fi
+  if [ -n "${FIRST:-}" ] && [ $s -ge $((FIRST+12)) ]; then case "$T" in *"KTD Proof Page"*) [ "${AGAIN:-}" = 1 ] || note "BROWSER IN FRONT AGAIN after Open the page again at t+$s s"; AGAIN=1;; esac; fi
   sleep 1
 done
 note "browser came to the front (active window title contained the page title): $FRONT"
