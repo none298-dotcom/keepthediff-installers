@@ -1,0 +1,92 @@
+name: Verify the forced-browser fallback comes to the front (Windows and Linux)
+
+# The checkout fallback opens the real browser. This proves, on real runners, that it appears IN FRONT of the app: the app (a
+# -PdevTools build) talks to a local stand-in Worker, the payment window is forced to never load, the fallback opens a local test
+# page (title "KTD Proof Page") with the REAL opener in the runner's real browser, and the foreground window is read back.
+# Nothing here touches Stripe or any real server, and nothing is bought.
+
+on:
+  workflow_dispatch:
+    inputs:
+      source_ref:
+        description: "Branch or commit sha of keepthediff to build"
+        default: "main"
+
+permissions:
+  contents: read
+
+jobs:
+  windows:
+    runs-on: windows-latest
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7
+        with:
+          repository: none298-dotcom/keepthediff
+          ref: ${{ inputs.source_ref }}
+          ssh-key: ${{ secrets.SOURCE_DEPLOY_KEY }}
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7
+        with:
+          path: ci
+      - uses: actions/setup-java@b6effb05e454b25005698d916606bdc6ffcbf961 # v5
+        with:
+          distribution: temurin
+          java-version: "17"
+      - name: Display the window fits on
+        continue-on-error: true
+        shell: pwsh
+        run: |
+          try { Set-DisplayResolution -Width 1920 -Height 1080 -Force } catch { Write-Host "::warning::$_" }
+      - name: Build the dev app
+        working-directory: android
+        shell: pwsh
+        run: ./gradlew.bat :desktop:createDistributable -PdevTools=true -Pdistribution=direct --no-daemon
+      - name: Run it and read back the foreground window
+        shell: pwsh
+        run: |
+          python tools/seed/refresh_windows_seed.py --apply --file tools/seed/windows/en-US.json
+          $exe = (Get-ChildItem "android/desktop/build/compose/binaries/main/app" -Recurse -Filter "Keep the Diff.exe" | Select-Object -First 1).FullName
+          ./ci/scripts/browser-front-windows.ps1 -AppExe $exe -OutDir shots -Seed "$PWD\tools\seed\windows\en-US.json"
+      - uses: actions/upload-artifact@043fb46d1a93c77aae656e7c1c64a875d1fc6a0a # v7
+        if: always()
+        with:
+          name: browser-front-windows
+          path: shots/
+
+  linux:
+    strategy:
+      fail-fast: false
+      matrix:
+        os: [ubuntu-22.04, ubuntu-24.04]
+        mode: [tools, notools]
+    runs-on: ${{ matrix.os }}
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7
+        with:
+          repository: none298-dotcom/keepthediff
+          ref: ${{ inputs.source_ref }}
+          ssh-key: ${{ secrets.SOURCE_DEPLOY_KEY }}
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7
+        with:
+          path: ci
+      - uses: actions/setup-java@b6effb05e454b25005698d916606bdc6ffcbf961 # v5
+        with:
+          distribution: temurin
+          java-version: "17"
+      - name: Tools for the virtual screen
+        run: |
+          sudo apt-get update -qq
+          sudo apt-get install -y -qq xvfb openbox imagemagick xdotool wmctrl x11-utils fonts-dejavu fonts-noto-core
+      - name: Build the dev app
+        working-directory: android
+        run: ./gradlew :desktop:createDistributable -PdevTools=true -Pdistribution=direct --no-daemon
+      - name: Run it and read back the active window
+        run: |
+          set -euo pipefail
+          app="android/desktop/build/compose/binaries/main/app/Keep the Diff"
+          python3 tools/seed/refresh_windows_seed.py --apply --file tools/seed/windows/en-US.json
+          xvfb-run -a -s "-screen 0 1600x1200x24" ci/scripts/browser-front-linux.sh "$app/bin/Keep the Diff" shots "$PWD/tools/seed/windows/en-US.json" ${{ matrix.mode }}
+      - uses: actions/upload-artifact@043fb46d1a93c77aae656e7c1c64a875d1fc6a0a # v7
+        if: always()
+        with:
+          name: browser-front-linux-${{ matrix.os }}-${{ matrix.mode }}
+          path: shots/
