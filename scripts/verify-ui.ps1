@@ -162,9 +162,11 @@ if ($gs.R -lt 60 -and $gs.G -ge 50 -and $gs.G -le 100 -and $gs.B -lt 80) {
 
 # The first run page ("Save money by not spending") keeps its primary button grey until a first name is
 # typed: the name is mandatory (owner, 2026-11-17). A disabled button is correctly dead, so the name field is
-# filled in first, the way a person would, and the button is then looked for. The field is at the right of the
-# page, under the goal card: 0.746 across and 0.370 down of the client area, as drawn in a 1008x729 client.
-Click ($origin.X + [int]($cw * 0.746)) ($origin.Y + [int]($ch * 0.370))
+# filled in first, the way a person would, and the button is then looked for. Since 1.4.1 the field is centered
+# under the savings circle, just above Save Now: 0.500 across and 0.786 down of a 1008x729 client. (It used to sit
+# at the right, 0.746/0.370; the old click missed, the name was never typed, and a correctly disabled button was
+# reported dead on 2026-12-03.)
+Click ($origin.X + [int]($cw * 0.500)) ($origin.Y + [int]($ch * 0.786))
 [System.Windows.Forms.SendKeys]::SendWait("Sam")
 Start-Sleep -Milliseconds 700
 [Win32]::SetCursorPos(2, 2) | Out-Null
