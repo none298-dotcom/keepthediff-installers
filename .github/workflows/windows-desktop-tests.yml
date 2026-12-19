@@ -38,6 +38,8 @@ jobs:
         working-directory: android
         shell: bash
         run: |
+          # Gradle's own failure summary only; compiler lines can carry source text.
+          grep -A6 'What went wrong' build.log | head -20 || true
           python - <<'PY'
           import glob, xml.etree.ElementTree as ET
           total = failed = 0
