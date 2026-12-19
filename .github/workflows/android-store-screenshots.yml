@@ -15,6 +15,10 @@ on:
         description: "Languages, comma separated (e.g. zh-Hant,ja)"
         required: true
         default: zh-Hant
+      kinds:
+        description: "phone, large, or both comma separated"
+        required: false
+        default: phone,large
 
 permissions:
   contents: read
@@ -28,8 +32,9 @@ jobs:
       - id: pick
         env:
           WANTED: ${{ inputs.langs }}
+          KINDS: ${{ inputs.kinds }}
         run: |
-          python3 -c 'import json,os,re;l=[x.strip() for x in os.environ["WANTED"].split(",") if re.fullmatch(r"[A-Za-z-]{2,8}",x.strip())];print("matrix="+json.dumps({"lang":l,"kind":["phone","large"]}))' >> "$GITHUB_OUTPUT"
+          python3 -c 'import json,os,re;l=[x.strip() for x in os.environ["WANTED"].split(",") if re.fullmatch(r"[A-Za-z-]{2,8}",x.strip())];print("matrix="+json.dumps({"lang":l,"kind":[k for k in ("phone","large") if k in os.environ["KINDS"]]}))' >> "$GITHUB_OUTPUT"
 
   capture:
     needs: languages
