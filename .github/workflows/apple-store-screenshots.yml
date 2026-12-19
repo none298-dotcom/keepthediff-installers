@@ -24,25 +24,9 @@ permissions:
   contents: read
 
 jobs:
-  pick:
-    runs-on: ubuntu-latest
-    outputs:
-      matrix: ${{ steps.pick.outputs.matrix }}
-    steps:
-      - id: pick
-        env:
-          WANTED: ${{ inputs.lang }}
-          KINDS: ${{ inputs.kinds }}
-        run: |
-          python3 -c 'import json,os,re;l=os.environ["WANTED"].strip();assert re.fullmatch(r"[A-Za-z-]{2,8}",l);print("matrix="+json.dumps({"lang":[l],"kind":[k for k in ("iphone","ipad","watch") if k in os.environ["KINDS"]]}))' >> "$GITHUB_OUTPUT"
-
   capture:
-    needs: pick
     runs-on: xcode-27
-    timeout-minutes: 75
-    strategy:
-      fail-fast: false
-      matrix: ${{ fromJSON(needs.pick.outputs.matrix) }}
+    timeout-minutes: 110
     steps:
       - name: Check out the private source
         uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7
@@ -53,13 +37,14 @@ jobs:
           persist-credentials: false
 
       - name: Capture and compose (output kept in a private log)
-        timeout-minutes: 65
+        timeout-minutes: 100
         env:
-          LANG_ID: ${{ matrix.lang }}
-          KIND: ${{ matrix.kind }}
+          LANG_ID: ${{ inputs.lang }}
+          KINDS: ${{ inputs.kinds }}
         run: |
+          [[ "$LANG_ID" =~ ^[A-Za-z-]{2,8}$ && "$KINDS" =~ ^[a-z,]+$ ]] || exit 9
           mkdir -p "$RUNNER_TEMP/work"
-          if bash tools/store-shots/ci/apple/run.sh "$LANG_ID" "$KIND" "$RUNNER_TEMP/work" > "$RUNNER_TEMP/work/run.log" 2>&1; then
+          if bash tools/store-shots/ci/apple/run.sh "$LANG_ID" "$KINDS" "$RUNNER_TEMP/work" > "$RUNNER_TEMP/work/run.log" 2>&1; then
             echo "capture finished"
           else
             rc=$?; echo "capture failed with code $rc; details are in the encrypted archive"; exit $rc
@@ -78,7 +63,7 @@ jobs:
       - uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4
         if: always()
         with:
-          name: shots-${{ matrix.lang }}-${{ matrix.kind }}
+          name: shots-apple-${{ inputs.lang }}
           path: ${{ runner.temp }}/shots.tar.gpg
           retention-days: 1
           compression-level: 0
