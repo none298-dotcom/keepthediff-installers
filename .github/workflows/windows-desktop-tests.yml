@@ -25,7 +25,9 @@ jobs:
       - uses: actions/setup-java@b6effb05e454b25005698d916606bdc6ffcbf961 # v5
         with:
           distribution: temurin
-          java-version: '21'
+          java-version: |
+            17
+            21
 
       # Output goes to a file so that no source text or assertion values reach the public log.
       - name: Desktop test suite
