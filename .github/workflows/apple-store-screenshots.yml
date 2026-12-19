@@ -1,0 +1,84 @@
+name: Apple store screenshots
+
+# iPhone, iPad and Apple Watch store panels on macOS runners. The logic is in the private source repo
+# (tools/store-shots/ci/apple/); this repository is public, so nothing from it may reach a log, and the
+# only upload is one archive encrypted to a key whose private half never leaves the owner's machine.
+
+on:
+  workflow_dispatch:
+    inputs:
+      source_ref:
+        description: Branch or sha of the source repo
+        required: false
+        default: main
+      lang:
+        description: "Language (ar)"
+        required: true
+        default: ar
+      kinds:
+        description: "iphone, ipad, watch (comma separated)"
+        required: false
+        default: iphone,ipad,watch
+
+permissions:
+  contents: read
+
+jobs:
+  pick:
+    runs-on: ubuntu-latest
+    outputs:
+      matrix: ${{ steps.pick.outputs.matrix }}
+    steps:
+      - id: pick
+        env:
+          WANTED: ${{ inputs.lang }}
+          KINDS: ${{ inputs.kinds }}
+        run: |
+          python3 -c 'import json,os,re;l=os.environ["WANTED"].strip();assert re.fullmatch(r"[A-Za-z-]{2,8}",l);print("matrix="+json.dumps({"lang":[l],"kind":[k for k in ("iphone","ipad","watch") if k in os.environ["KINDS"]]}))' >> "$GITHUB_OUTPUT"
+
+  capture:
+    needs: pick
+    runs-on: xcode-27
+    timeout-minutes: 75
+    strategy:
+      fail-fast: false
+      matrix: ${{ fromJSON(needs.pick.outputs.matrix) }}
+    steps:
+      - name: Check out the private source
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7
+        with:
+          repository: none298-dotcom/keepthediff
+          ref: ${{ inputs.source_ref }}
+          ssh-key: ${{ secrets.SOURCE_DEPLOY_KEY }}
+          persist-credentials: false
+
+      - name: Capture and compose (output kept in a private log)
+        timeout-minutes: 65
+        env:
+          LANG_ID: ${{ matrix.lang }}
+          KIND: ${{ matrix.kind }}
+        run: |
+          mkdir -p "$RUNNER_TEMP/work"
+          if bash tools/store-shots/ci/apple/run.sh "$LANG_ID" "$KIND" "$RUNNER_TEMP/work" > "$RUNNER_TEMP/work/run.log" 2>&1; then
+            echo "capture finished"
+          else
+            rc=$?; echo "capture failed with code $rc; details are in the encrypted archive"; exit $rc
+          fi
+
+      - name: Encrypt everything that leaves the runner
+        if: always()
+        run: |
+          command -v gpg >/dev/null || brew install gnupg >/dev/null 2>&1
+          [ -f tools/store-shots/ci/artifact-public-key.asc ] || exit 1
+          export GNUPGHOME="$(mktemp -d /tmp/g.XXXXXX)"
+          gpg --batch --quiet --import tools/store-shots/ci/artifact-public-key.asc
+          tar -C "$RUNNER_TEMP/work" --exclude=./base --exclude=./harness -cf - . |
+            gpg --batch --quiet --trust-model always --recipient store-shots-artifacts --encrypt --output "$RUNNER_TEMP/shots.tar.gpg"
+
+      - uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4
+        if: always()
+        with:
+          name: shots-${{ matrix.lang }}-${{ matrix.kind }}
+          path: ${{ runner.temp }}/shots.tar.gpg
+          retention-days: 1
+          compression-level: 0
