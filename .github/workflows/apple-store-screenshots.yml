@@ -12,7 +12,7 @@ on:
         required: false
         default: main
       lang:
-        description: "Language (ar)"
+        description: "Languages, comma separated (ar)"
         required: true
         default: ar
       kinds:
@@ -24,9 +24,26 @@ permissions:
   contents: read
 
 jobs:
+  pick:
+    runs-on: ubuntu-latest
+    outputs:
+      matrix: ${{ steps.pick.outputs.matrix }}
+    steps:
+      - id: pick
+        env:
+          WANTED: ${{ inputs.lang }}
+          KINDS: ${{ inputs.kinds }}
+        run: |
+          python3 -c 'import json,os,re;l=[x.strip() for x in os.environ["WANTED"].split(",") if re.fullmatch(r"[A-Za-z-]{2,8}",x.strip())];print("matrix="+json.dumps({"lang":l,"kind":[k for k in ("iphone","ipad","watch") if k in os.environ["KINDS"]]}))' >> "$GITHUB_OUTPUT"
+
   capture:
+    needs: pick
     runs-on: xcode-27
-    timeout-minutes: 110
+    timeout-minutes: 100
+    strategy:
+      fail-fast: false
+      max-parallel: 5
+      matrix: ${{ fromJSON(needs.pick.outputs.matrix) }}
     steps:
       - name: Check out the private source
         uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7
@@ -37,10 +54,10 @@ jobs:
           persist-credentials: false
 
       - name: Capture and compose (output kept in a private log)
-        timeout-minutes: 100
+        timeout-minutes: 90
         env:
-          LANG_ID: ${{ inputs.lang }}
-          KINDS: ${{ inputs.kinds }}
+          LANG_ID: ${{ matrix.lang }}
+          KINDS: ${{ matrix.kind }}
         run: |
           [[ "$LANG_ID" =~ ^[A-Za-z-]{2,8}$ && "$KINDS" =~ ^[a-z,]+$ ]] || exit 9
           mkdir -p "$RUNNER_TEMP/work"
@@ -63,7 +80,7 @@ jobs:
       - uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4
         if: always()
         with:
-          name: shots-apple-${{ inputs.lang }}
+          name: shots-apple-${{ matrix.lang }}-${{ matrix.kind }}
           path: ${{ runner.temp }}/shots.tar.gpg
           retention-days: 1
           compression-level: 0
