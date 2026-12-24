@@ -7,6 +7,10 @@ on:
         description: Branch, tag or sha of the private source to verify
         required: false
         default: main
+      only:
+        description: One test class to run, or empty for the whole suite
+        required: false
+        default: ''
 
 permissions:
   contents: read
@@ -33,7 +37,9 @@ jobs:
       - name: Desktop test suite
         working-directory: android
         shell: bash
-        run: ./gradlew --no-daemon :desktop:test --continue > build.log 2>&1
+        env:
+          ONLY: ${{ inputs.only }}
+        run: ./gradlew --no-daemon :desktop:test --continue ${ONLY:+--tests "*$ONLY"} > build.log 2>&1
 
       - name: Report what ran
         if: always()
@@ -43,7 +49,7 @@ jobs:
           # Gradle's own failure summary only; compiler lines can carry source text.
           grep -A6 'What went wrong' build.log | head -20 || true
           python - <<'PY'
-          import glob, xml.etree.ElementTree as ET
+          import glob, re, xml.etree.ElementTree as ET
           total = failed = 0
           for path in glob.glob('desktop/build/test-results/test/TEST-*.xml'):
               root = ET.parse(path).getroot()
@@ -54,5 +60,8 @@ jobs:
                   if bad is not None:
                       failed += 1
                       print('FAILED', case.get('classname', '').split('.')[-1], '|', case.get('name'), '|', bad.get('type'))
+                      # Layout tests name the language, screen and width first. Only that label is printed, never the text after it.
+                      for label in sorted(set(re.findall(r'(?m)(?:^|: )([a-z]{2}(?:-[A-Z]{2})?(?: [a-z-]+)? \d{3,4}): ', bad.get('message') or '')))[:40]:
+                          print('   at', label)
           print(f'desktop: {total} tests, {failed} failed')
           PY
