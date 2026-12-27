@@ -132,8 +132,17 @@ jobs:
             xvfb-run -a -s "-screen 0 1600x1000x24" bash -c "
               APPIMAGE_EXTRACT_AND_RUN=1 '$appimage' --screen=$screen &
               pid=\$!
-              sleep 25
-              kill -0 \$pid || { echo 'the app quit on $screen'; exit 1; }
+              # A window that is still blank is not a pass: 2026-12-27 four of five photographs were black and the run was green.
+              for try in \$(seq 1 24); do
+                sleep 5
+                kill -0 \$pid || { echo 'the app quit on $screen'; exit 1; }
+                import -window root shots/$screen.png
+                colors=\$(identify -format %k shots/$screen.png)
+                [ \$colors -gt 500 ] && break
+              done
+              echo \"$screen drawn after \$((try * 5)) s, \$colors colors\"
+              [ \$colors -gt 500 ] || { echo 'nothing drawn on $screen'; exit 1; }
+              sleep 3
               import -window root shots/$screen.png
               kill \$pid"
           done
