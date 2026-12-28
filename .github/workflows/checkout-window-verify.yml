@@ -45,7 +45,7 @@ jobs:
           try { Set-DisplayResolution -Width 1920 -Height 1080 -Force } catch { Write-Host "::warning::Set-DisplayResolution failed: $_" }
       - name: Build the payment window helper
         shell: pwsh
-        run: ./android/desktop/windows-checkout/build.ps1 -OutDir "$env:RUNNER_TEMP\checkout-build"
+        run: ./android/desktop/windows-checkout/build.ps1 -OutDir "$env:RUNNER_TEMP\checkout-build" *>> "$env:RUNNER_TEMP\private.log"
       - name: Is the WebView2 runtime here
         shell: pwsh
         run: |
@@ -69,12 +69,19 @@ jobs:
           echo "::add-mask::$url"
           mkdir -p shots
           export KTD_LIVE_URL="$url" KTD_LIVE_HELPER="$RUNNER_TEMP/checkout-build/checkout/KtdCheckout.exe" KTD_LIVE_SHOT="$PWD/shots/05-app-class-screen.png"
-          cd android && ./gradlew.bat :desktop:test --tests '*LiveHelperWindowTest*' --no-daemon
+          cd android && ./gradlew.bat :desktop:test --tests '*LiveHelperWindowTest*' --no-daemon >> "$RUNNER_TEMP/private.log" 2>&1
       - uses: none298-dotcom/keepthediff-installers/.github/actions/encrypted-upload@main
         if: always()
         with:
           name: checkout-window-windows
           path: shots/
+
+      # Build and test output names private source files, so it goes to a file that leaves the runner only encrypted.
+      - uses: none298-dotcom/keepthediff-installers/.github/actions/encrypted-upload@main
+        if: always()
+        with:
+          name: private-log-checkout-window-verify-windows-${{ strategy.job-index }}
+          path: ${{ runner.temp }}/private.log
 
   linux:
     strategy:
@@ -103,7 +110,7 @@ jobs:
       - name: Build the payment window helper
         run: |
           mkdir -p build
-          gcc -O2 -Wall -Wextra -Wno-unused-parameter ${{ inputs.debug == 'true' && '-DKTD_DEBUG' || '' }} android/desktop/linux-checkout/ktd-checkout.c $(pkg-config --cflags --libs gtk+-3.0 webkit2gtk-4.1) -o build/ktd-checkout
+          gcc -O2 -Wall -Wextra -Wno-unused-parameter ${{ inputs.debug == 'true' && '-DKTD_DEBUG' || '' }} android/desktop/linux-checkout/ktd-checkout.c $(pkg-config --cflags --libs gtk+-3.0 webkit2gtk-4.1) -o build/ktd-checkout >> "$RUNNER_TEMP/private.log" 2>&1
           strip build/ktd-checkout; ls -l build/ktd-checkout; ldd build/ktd-checkout | grep -E "webkit|gtk-3|javascriptcore"
       - name: Diagnosis, only when asked (debug build)
         if: ${{ inputs.debug == 'true' && matrix.os == 'ubuntu-24.04' }}
@@ -127,7 +134,7 @@ jobs:
           echo "::add-mask::$url"
           mkdir -p shots
           export KTD_LIVE_URL="$url" KTD_LIVE_HELPER="$PWD/build/ktd-checkout" KTD_LIVE_SHOT="$PWD/shots/05-app-class-screen.png" LIBGL_ALWAYS_SOFTWARE=1
-          xvfb-run -a -s "-screen 0 1600x1000x24" bash -c "openbox & sleep 2; cd android && ./gradlew :desktop:test --tests '*LiveHelperWindowTest*' --no-daemon"
+          xvfb-run -a -s "-screen 0 1600x1000x24" bash -c "openbox & sleep 2; cd android && ./gradlew :desktop:test --tests '*LiveHelperWindowTest*' --no-daemon" >> "$RUNNER_TEMP/private.log" 2>&1
       - uses: none298-dotcom/keepthediff-installers/.github/actions/encrypted-upload@main
         if: always()
         with:
@@ -135,3 +142,10 @@ jobs:
           path: |
             shots/
             diag/
+
+      # Build and test output names private source files, so it goes to a file that leaves the runner only encrypted.
+      - uses: none298-dotcom/keepthediff-installers/.github/actions/encrypted-upload@main
+        if: always()
+        with:
+          name: private-log-checkout-window-verify-linux-${{ strategy.job-index }}
+          path: ${{ runner.temp }}/private.log

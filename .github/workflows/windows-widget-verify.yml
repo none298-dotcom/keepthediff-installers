@@ -76,7 +76,7 @@ jobs:
 
       - name: Build the provider and pack the sparse MSIX
         shell: pwsh
-        run: ./android/desktop/windows-widget/build.ps1 -OutDir "$env:RUNNER_TEMP\widget-build"
+        run: ./android/desktop/windows-widget/build.ps1 -OutDir "$env:RUNNER_TEMP\widget-build" *>> "$env:RUNNER_TEMP\private.log"
 
       # ── Signing ─────────────────────────────────────────────────────────────
       # Azure's federated credential is scoped to main, deliberately: a feature branch must not be
@@ -125,7 +125,7 @@ jobs:
 
       - name: Stage the provider and the signed MSIX into the app's resources
         shell: pwsh
-        run: ./android/desktop/windows-widget/build.ps1 -OutDir "$env:RUNNER_TEMP\widget-build" -Stage
+        run: ./android/desktop/windows-widget/build.ps1 -OutDir "$env:RUNNER_TEMP\widget-build" -Stage *>> "$env:RUNNER_TEMP\private.log"
 
       # ── The installed app ───────────────────────────────────────────────────
       # Unsigned EXE: its signature is windows-exe-verify's business. What matters here is that the
@@ -133,7 +133,7 @@ jobs:
       - name: Build the EXE
         working-directory: android
         shell: pwsh
-        run: ./gradlew.bat :desktop:packageExe "-Pdistribution=direct" --no-daemon --console=plain
+        run: ./gradlew.bat :desktop:packageExe "-Pdistribution=direct" --no-daemon --console=plain *>> "$env:RUNNER_TEMP\private.log"
 
       - name: Install silently, launch, and wait for the app to register its widgets
         id: app
@@ -345,7 +345,7 @@ jobs:
         env:
           KTD_WIDGET_PACKAGE_DIR: ${{ steps.app.outputs.widget }}
         run: |
-          ./gradlew.bat :desktop:test --tests "*WidgetPackageRegistrationTest*" --no-daemon --console=plain
+          ./gradlew.bat :desktop:test --tests "*WidgetPackageRegistrationTest*" --no-daemon --console=plain *>> "$env:RUNNER_TEMP\private.log"
           if ($LASTEXITCODE -ne 0) { throw "The registration test failed on Windows" }
           [xml]$r = Get-Content desktop/build/test-results/test/TEST-com.keepthediff.desktop.support.WidgetPackageRegistrationTest.xml
           Write-Host "$($r.testsuite.tests) tests, $($r.testsuite.skipped) skipped, $($r.testsuite.failures) failures"
@@ -359,7 +359,7 @@ jobs:
         working-directory: android
         shell: pwsh
         run: |
-          ./gradlew.bat :desktop:test --tests "*WidgetSnapshotWriterTest*" --no-daemon --console=plain
+          ./gradlew.bat :desktop:test --tests "*WidgetSnapshotWriterTest*" --no-daemon --console=plain *>> "$env:RUNNER_TEMP\private.log"
           Copy-Item desktop/build/test-results/test/TEST-com.keepthediff.desktop.support.WidgetSnapshotWriterTest.xml $env:OUT -ErrorAction SilentlyContinue
           if ($LASTEXITCODE -ne 0) { throw "widget.json tests failed on Windows" }
 
@@ -401,3 +401,10 @@ jobs:
         with:
           name: windows-widget-proof
           path: widget-proof/
+
+      # Build and test output names private source files, so it goes to a file that leaves the runner only encrypted.
+      - uses: none298-dotcom/keepthediff-installers/.github/actions/encrypted-upload@main
+        if: always()
+        with:
+          name: private-log-windows-widget-verify-verify-${{ strategy.job-index }}
+          path: ${{ runner.temp }}/private.log

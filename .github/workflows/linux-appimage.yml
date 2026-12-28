@@ -68,7 +68,7 @@ jobs:
           set -euo pipefail
           sudo apt-get install -y -qq build-essential pkg-config libgtk-3-dev libwebkit2gtk-4.1-dev
           mkdir -p android/desktop/resources/linux/checkout
-          gcc -O2 -Wall -Wextra -Wno-unused-parameter android/desktop/linux-checkout/ktd-checkout.c $(pkg-config --cflags --libs gtk+-3.0 webkit2gtk-4.1) -o android/desktop/resources/linux/checkout/ktd-checkout
+          gcc -O2 -Wall -Wextra -Wno-unused-parameter android/desktop/linux-checkout/ktd-checkout.c $(pkg-config --cflags --libs gtk+-3.0 webkit2gtk-4.1) -o android/desktop/resources/linux/checkout/ktd-checkout >> "$RUNNER_TEMP/private.log" 2>&1
           strip android/desktop/resources/linux/checkout/ktd-checkout
           chmod +x android/desktop/resources/linux/checkout/ktd-checkout
           ls -l android/desktop/resources/linux/checkout/
@@ -76,7 +76,7 @@ jobs:
       - name: Build the app folder
         working-directory: android
         # `direct`: the website download, with the in-app updater (a Flathub copy never runs it).
-        run: ./gradlew :desktop:createDistributable -Pdistribution=direct --no-daemon
+        run: ./gradlew :desktop:createDistributable -Pdistribution=direct --no-daemon >> "$RUNNER_TEMP/private.log" 2>&1
 
       - name: Pack the AppImage and the Flathub tarball
         id: pack
@@ -154,3 +154,10 @@ jobs:
           path: |
             dist/
             shots/
+
+      # Build and test output names private source files, so it goes to a file that leaves the runner only encrypted.
+      - uses: none298-dotcom/keepthediff-installers/.github/actions/encrypted-upload@main
+        if: always()
+        with:
+          name: private-log-linux-appimage-build-and-verify-${{ strategy.job-index }}
+          path: ${{ runner.temp }}/private.log

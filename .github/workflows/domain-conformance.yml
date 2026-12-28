@@ -46,7 +46,6 @@ jobs:
         run: |
           # A green run against an unknown commit proves nothing.
           echo "verifying $(git rev-parse HEAD)"
-          echo "  $(git log -1 --pretty=%s)"
 
       - uses: actions/setup-java@b6effb05e454b25005698d916606bdc6ffcbf961 # v5
         with:
@@ -55,7 +54,7 @@ jobs:
 
       - name: Kotlin domain suite
         working-directory: android
-        run: ./gradlew --no-daemon :domain:test
+        run: ./gradlew --no-daemon :domain:test >> "$RUNNER_TEMP/private.log" 2>&1
 
       # The counts are asserted inside the suites themselves, but printing them
       # means a human skimming a log can see the fixture was actually executed
@@ -74,6 +73,13 @@ jobs:
           print(f'kotlin domain: {total} tests, {failed} failed')
           PY
 
+      # Build and test output names private source files, so it goes to a file that leaves the runner only encrypted.
+      - uses: none298-dotcom/keepthediff-installers/.github/actions/encrypted-upload@main
+        if: always()
+        with:
+          name: private-log-domain-conformance-kotlin-${{ strategy.job-index }}
+          path: ${{ runner.temp }}/private.log
+
   swift:
     name: Swift domain, and the fixture is byte-deterministic
     runs-on: macos-latest
@@ -90,7 +96,7 @@ jobs:
 
       - name: Swift domain suite
         working-directory: ios/KeepTheDiffDomainCore
-        run: swift test
+        run: swift test >> "$RUNNER_TEMP/private.log" 2>&1
 
       # The fixture is generated from the Swift port and consumed by both. If
       # regenerating it changes a byte, the committed file no longer matches the
@@ -99,7 +105,7 @@ jobs:
       - name: The committed fixture still matches the code that generates it
         run: |
           before=$(shasum -a 256 fixtures/domain-conformance.json | cut -d' ' -f1)
-          (cd ios/KeepTheDiffDomainCore && swift run GenerateFixtures >/dev/null)
+          (cd ios/KeepTheDiffDomainCore && swift run GenerateFixtures >/dev/null 2>>"$RUNNER_TEMP/private.log")
           after=$(shasum -a 256 fixtures/domain-conformance.json | cut -d' ' -f1)
           if [ "$before" != "$after" ]; then
             echo "::error::The committed fixture does not match what the generator produces."
@@ -107,3 +113,10 @@ jobs:
             exit 1
           fi
           echo "fixture byte-deterministic: $after"
+
+      # Build and test output names private source files, so it goes to a file that leaves the runner only encrypted.
+      - uses: none298-dotcom/keepthediff-installers/.github/actions/encrypted-upload@main
+        if: always()
+        with:
+          name: private-log-domain-conformance-swift-${{ strategy.job-index }}
+          path: ${{ runner.temp }}/private.log

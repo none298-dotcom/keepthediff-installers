@@ -208,7 +208,7 @@ jobs:
 
       - name: Build the widget provider and pack its sparse MSIX
         shell: pwsh
-        run: ./android/desktop/windows-widget/build.ps1 -OutDir "$env:RUNNER_TEMP\widget-build"
+        run: ./android/desktop/windows-widget/build.ps1 -OutDir "$env:RUNNER_TEMP\widget-build" *>> "$env:RUNNER_TEMP\private.log"
 
       # Signed with the installer's own identity: the manifest's Publisher is that certificate's
       # subject, and an unsigned sparse package cannot be registered outside developer mode.
@@ -239,7 +239,7 @@ jobs:
       # widget, for the direct AND the Store build. Source: android/desktop/windows-notify.
       - name: Build the feedback push helper
         shell: pwsh
-        run: ./android/desktop/windows-notify/build.ps1 -OutDir "$env:RUNNER_TEMP\notify-build"
+        run: ./android/desktop/windows-notify/build.ps1 -OutDir "$env:RUNNER_TEMP\notify-build" *>> "$env:RUNNER_TEMP\private.log"
 
       - name: Sign the feedback push helper (Azure Trusted Signing)
         if: ${{ env.AZURE_CLIENT_ID != '' }}
@@ -257,14 +257,14 @@ jobs:
 
       - name: Stage the feedback push helper into the app resources
         shell: pwsh
-        run: ./android/desktop/windows-notify/build.ps1 -OutDir "$env:RUNNER_TEMP\notify-build" -Stage
+        run: ./android/desktop/windows-notify/build.ps1 -OutDir "$env:RUNNER_TEMP\notify-build" -Stage *>> "$env:RUNNER_TEMP\private.log"
 
       # The in-app payment window (owner, 2026-12-01): KtdCheckout.exe shows the hosted Stripe Checkout page in a window of
       # its own (WebView2), so the direct AND the Store build never send anybody to a browser to pay. Built, signed with the
       # same identity as the installer, and staged like the push helper. Source: android/desktop/windows-checkout.
       - name: Build the payment window helper
         shell: pwsh
-        run: ./android/desktop/windows-checkout/build.ps1 -OutDir "$env:RUNNER_TEMP\checkout-build"
+        run: ./android/desktop/windows-checkout/build.ps1 -OutDir "$env:RUNNER_TEMP\checkout-build" *>> "$env:RUNNER_TEMP\private.log"
 
       - name: Sign the payment window helper (Azure Trusted Signing)
         if: ${{ env.AZURE_CLIENT_ID != '' }}
@@ -282,7 +282,7 @@ jobs:
 
       - name: Stage the payment window helper into the app resources
         shell: pwsh
-        run: ./android/desktop/windows-checkout/build.ps1 -OutDir "$env:RUNNER_TEMP\checkout-build" -Stage
+        run: ./android/desktop/windows-checkout/build.ps1 -OutDir "$env:RUNNER_TEMP\checkout-build" -Stage *>> "$env:RUNNER_TEMP\private.log"
 
       # The Azure session is not needed again until the installer is signed, so it does not sit
       # beside the Gradle build.
@@ -294,7 +294,7 @@ jobs:
           } else {
             az logout 2>$null
           }
-          ./android/desktop/windows-widget/build.ps1 -OutDir "$env:RUNNER_TEMP\widget-build" -Stage
+          ./android/desktop/windows-widget/build.ps1 -OutDir "$env:RUNNER_TEMP\widget-build" -Stage *>> "$env:RUNNER_TEMP\private.log"
 
       - name: Build the EXE
         working-directory: android
@@ -303,7 +303,7 @@ jobs:
         # people download from the site and it must carry the updater; `store` is the Microsoft
         # Store package and compiles no updater at all. Relying on a default for which variant gets
         # SHIPPED is how a Store binary ends up containing an updater the store forbids.
-        run: ./gradlew.bat :desktop:packageExe "-Pdistribution=$env:DISTRIBUTION" --no-daemon
+        run: ./gradlew.bat :desktop:packageExe "-Pdistribution=$env:DISTRIBUTION" --no-daemon *>> "$env:RUNNER_TEMP\private.log"
 
       - name: Find the installer
         id: find
@@ -433,7 +433,7 @@ jobs:
           }
           # NOT piped into Select-String. A pipeline's $LASTEXITCODE is the LAST command's, so
           # filtering the output here would have made this step pass whatever gradle decided.
-          ./gradlew.bat :desktop:test --tests "*WindowsInstallerTest*" --no-daemon
+          ./gradlew.bat :desktop:test --tests "*WindowsInstallerTest*" --no-daemon *>> "$env:RUNNER_TEMP\private.log"
           if ($LASTEXITCODE -ne 0) { throw "The updater would not accept our own signed installer" }
 
       - name: Silent install, exactly as a certifier does
@@ -942,3 +942,10 @@ jobs:
         with:
           name: windows-verification
           path: artifacts/
+
+      # Build and test output names private source files, so it goes to a file that leaves the runner only encrypted.
+      - uses: none298-dotcom/keepthediff-installers/.github/actions/encrypted-upload@main
+        if: always()
+        with:
+          name: private-log-windows-exe-verify-build-and-verify-${{ strategy.job-index }}
+          path: ${{ runner.temp }}/private.log

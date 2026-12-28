@@ -80,7 +80,7 @@ jobs:
 
       - name: Build the provider and pack the sparse MSIX
         shell: pwsh
-        run: ./android/desktop/windows-widget/build.ps1 -OutDir "$env:RUNNER_TEMP\widget-build"
+        run: ./android/desktop/windows-widget/build.ps1 -OutDir "$env:RUNNER_TEMP\widget-build" *>> "$env:RUNNER_TEMP\private.log"
 
       - name: Azure login (federated, OIDC)
         id: azure
@@ -124,12 +124,12 @@ jobs:
 
       - name: Stage the provider and the signed MSIX into the app's resources
         shell: pwsh
-        run: ./android/desktop/windows-widget/build.ps1 -OutDir "$env:RUNNER_TEMP\widget-build" -Stage
+        run: ./android/desktop/windows-widget/build.ps1 -OutDir "$env:RUNNER_TEMP\widget-build" -Stage *>> "$env:RUNNER_TEMP\private.log"
 
       - name: Build the EXE
         working-directory: android
         shell: pwsh
-        run: ./gradlew.bat :desktop:packageExe "-Pdistribution=direct" --no-daemon --console=plain
+        run: ./gradlew.bat :desktop:packageExe "-Pdistribution=direct" --no-daemon --console=plain *>> "$env:RUNNER_TEMP\private.log"
 
       - name: Collect what the board job needs
         shell: pwsh
@@ -147,6 +147,13 @@ jobs:
           name: shipping-build
           path: ${{ runner.temp }}\ship
           retention-days: 3
+
+      # Build and test output names private source files, so it goes to a file that leaves the runner only encrypted.
+      - uses: none298-dotcom/keepthediff-installers/.github/actions/encrypted-upload@main
+        if: always()
+        with:
+          name: private-log-windows11-board-build-${{ strategy.job-index }}
+          path: ${{ runner.temp }}/private.log
 
   # ── 2. The board ────────────────────────────────────────────────────────────
   board:

@@ -43,12 +43,12 @@ jobs:
       - name: Build the payment window helper and stage it
         shell: pwsh
         run: |
-          ./android/desktop/windows-checkout/build.ps1 -OutDir "$env:RUNNER_TEMP\checkout-build"
-          ./android/desktop/windows-checkout/build.ps1 -OutDir "$env:RUNNER_TEMP\checkout-build" -Stage
+          ./android/desktop/windows-checkout/build.ps1 -OutDir "$env:RUNNER_TEMP\checkout-build" *>> "$env:RUNNER_TEMP\private.log"
+          ./android/desktop/windows-checkout/build.ps1 -OutDir "$env:RUNNER_TEMP\checkout-build" -Stage *>> "$env:RUNNER_TEMP\private.log"
       - name: Build the dev app
         working-directory: android
         shell: pwsh
-        run: ./gradlew.bat :desktop:createDistributable -PdevTools=true -Pdistribution=direct --no-daemon
+        run: ./gradlew.bat :desktop:createDistributable -PdevTools=true -Pdistribution=direct --no-daemon *>> "$env:RUNNER_TEMP\private.log"
       - name: Seed, run the app through the checkout, photograph
         shell: pwsh
         run: |
@@ -61,6 +61,13 @@ jobs:
         with:
           name: real-app-windows
           path: shots/
+
+      # Build and test output names private source files, so it goes to a file that leaves the runner only encrypted.
+      - uses: none298-dotcom/keepthediff-installers/.github/actions/encrypted-upload@main
+        if: always()
+        with:
+          name: private-log-real-app-checkout-verify-windows-${{ strategy.job-index }}
+          path: ${{ runner.temp }}/private.log
 
   linux:
     if: ${{ inputs.platform != 'windows' }}
@@ -89,11 +96,11 @@ jobs:
       - name: Build the payment window helper and stage it
         run: |
           mkdir -p android/desktop/resources/linux/checkout
-          gcc -O2 -Wall -Wno-unused-parameter android/desktop/linux-checkout/ktd-checkout.c $(pkg-config --cflags --libs gtk+-3.0 webkit2gtk-4.1) -o android/desktop/resources/linux/checkout/ktd-checkout
+          gcc -O2 -Wall -Wno-unused-parameter android/desktop/linux-checkout/ktd-checkout.c $(pkg-config --cflags --libs gtk+-3.0 webkit2gtk-4.1) -o android/desktop/resources/linux/checkout/ktd-checkout >> "$RUNNER_TEMP/private.log" 2>&1
           strip android/desktop/resources/linux/checkout/ktd-checkout
       - name: Build the dev app
         working-directory: android
-        run: ./gradlew :desktop:createDistributable -PdevTools=true -Pdistribution=direct --no-daemon
+        run: ./gradlew :desktop:createDistributable -PdevTools=true -Pdistribution=direct --no-daemon >> "$RUNNER_TEMP/private.log" 2>&1
       - name: Seed, run the app through the checkout, photograph
         run: |
           set -euo pipefail
@@ -106,3 +113,10 @@ jobs:
         with:
           name: real-app-linux-${{ matrix.os }}
           path: shots/
+
+      # Build and test output names private source files, so it goes to a file that leaves the runner only encrypted.
+      - uses: none298-dotcom/keepthediff-installers/.github/actions/encrypted-upload@main
+        if: always()
+        with:
+          name: private-log-real-app-checkout-verify-linux-${{ strategy.job-index }}
+          path: ${{ runner.temp }}/private.log
