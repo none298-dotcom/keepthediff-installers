@@ -1,0 +1,39 @@
+# This repo is public, so anything uploaded from a run is public. Everything leaves the runner as one archive
+# encrypted to a key whose private half never leaves the owner's machine.
+name: Encrypted upload
+inputs:
+  name:
+    required: true
+  path:
+    required: true
+runs:
+  using: composite
+  steps:
+    - shell: bash
+      env:
+        NAME: ${{ inputs.name }}
+        PATHS: ${{ inputs.path }}
+      run: |
+        set -euo pipefail
+        command -v gpg >/dev/null || brew install gnupg >/dev/null 2>&1
+        key="$GITHUB_ACTION_PATH/key.asc"
+        if command -v cygpath >/dev/null; then key=$(cygpath -u "$key"); fi
+        files=()
+        while IFS= read -r p; do
+          [ -n "$p" ] || continue
+          p=${p//\\//}
+          if command -v cygpath >/dev/null; then p=$(cygpath -u "$p"); fi
+          while IFS= read -r f; do [ -n "$f" ] && files+=("$f"); done < <(compgen -G "$p" || true)
+        done <<< "$PATHS"
+        if [ ${#files[@]} -eq 0 ]; then echo "nothing to upload"; exit 0; fi
+        export GNUPGHOME=$(mktemp -d)
+        gpg --batch --quiet --import "$key"
+        mkdir -p ktd-enc
+        tar -cf - "${files[@]}" | gpg --batch --quiet --trust-model always --recipient store-shots-artifacts --encrypt --output "ktd-enc/$NAME.tar.gpg"
+    - uses: actions/upload-artifact@043fb46d1a93c77aae656e7c1c64a875d1fc6a0a # v7
+      with:
+        name: ${{ inputs.name }}
+        path: ktd-enc/${{ inputs.name }}.tar.gpg
+        retention-days: 1
+        compression-level: 0
+        if-no-files-found: ignore

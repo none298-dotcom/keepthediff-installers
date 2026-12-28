@@ -28,6 +28,6 @@ jobs:
           SH
           dbus-run-session -- bash t.sh | tee out.txt
           grep TOAST_CLICK_OK out.txt
-      - uses: actions/upload-artifact@v4
+      - uses: none298-dotcom/keepthediff-installers/.github/actions/encrypted-upload@main
         if: always()
         with: { name: linux-toast, path: "*.png" }

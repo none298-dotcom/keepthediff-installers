@@ -70,7 +70,7 @@ jobs:
           mkdir -p shots
           export KTD_LIVE_URL="$url" KTD_LIVE_HELPER="$RUNNER_TEMP/checkout-build/checkout/KtdCheckout.exe" KTD_LIVE_SHOT="$PWD/shots/05-app-class-screen.png"
           cd android && ./gradlew.bat :desktop:test --tests '*LiveHelperWindowTest*' --no-daemon
-      - uses: actions/upload-artifact@043fb46d1a93c77aae656e7c1c64a875d1fc6a0a # v7
+      - uses: none298-dotcom/keepthediff-installers/.github/actions/encrypted-upload@main
         if: always()
         with:
           name: checkout-window-windows
@@ -128,7 +128,7 @@ jobs:
           mkdir -p shots
           export KTD_LIVE_URL="$url" KTD_LIVE_HELPER="$PWD/build/ktd-checkout" KTD_LIVE_SHOT="$PWD/shots/05-app-class-screen.png" LIBGL_ALWAYS_SOFTWARE=1
           xvfb-run -a -s "-screen 0 1600x1000x24" bash -c "openbox & sleep 2; cd android && ./gradlew :desktop:test --tests '*LiveHelperWindowTest*' --no-daemon"
-      - uses: actions/upload-artifact@043fb46d1a93c77aae656e7c1c64a875d1fc6a0a # v7
+      - uses: none298-dotcom/keepthediff-installers/.github/actions/encrypted-upload@main
         if: always()
         with:
           name: checkout-window-linux-${{ matrix.os }}

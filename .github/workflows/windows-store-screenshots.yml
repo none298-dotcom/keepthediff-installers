@@ -376,7 +376,7 @@ jobs:
             Write-Host "cropped $n.png to $($rect.Width)x$($rect.Height)"
           }
 
-      - uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4
+      - uses: none298-dotcom/keepthediff-installers/.github/actions/encrypted-upload@main
         if: always()
         with:
           name: windows-store-screenshots-${{ matrix.code }}
