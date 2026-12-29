@@ -53,11 +53,10 @@ jobs:
       OUT: ${{ github.workspace }}\widget-proof
     steps:
       - name: Check out the private source
-        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7
+        uses: none298-dotcom/keepthediff-installers/.github/actions/private-source@main
         with:
-          repository: none298-dotcom/keepthediff
           ref: ${{ env.SOURCE_REF }}
-          ssh-key: ${{ secrets.SOURCE_DEPLOY_KEY }}
+          key: ${{ secrets.SOURCE_DEPLOY_KEY }}
 
       - name: Record which commit is being verified
         shell: pwsh
@@ -158,7 +157,6 @@ jobs:
           while (-not $pkg -and (Get-Date) -lt $deadline) { Start-Sleep 3; $pkg = Get-AppxPackage -Name $env:PACKAGE_NAME }
           $data = "$env:LOCALAPPDATA\KeepTheDiff"
           if (-not $pkg) {
-            if (Test-Path "$data\widget-registration.log") { Get-Content "$data\widget-registration.log" | Write-Host }
             throw "The app did not register the widget package within 180 s of launching"
           }
           Write-Host "registered by the app: $($pkg.PackageFullName)"
@@ -166,7 +164,6 @@ jobs:
           while (-not (Test-Path "$data\widget.json") -and (Get-Date) -lt $deadline) { Start-Sleep 2 }
           if (-not (Test-Path "$data\widget.json")) { throw "The app did not write widget.json" }
           Copy-Item "$data\widget.json" "$env:OUT\widget-written-by-the-app.json"
-          Get-Content "$data\widget.json" | Write-Host
           "exe=$($app.FullName)" >> $env:GITHUB_OUTPUT
           "widget=$widgetDir" >> $env:GITHUB_OUTPUT
 
@@ -219,8 +216,8 @@ jobs:
           if ($identity -notlike "$env:PACKAGE_NAME*") { throw "The provider runs without the widget package identity" }
           $crashes = @(Get-WinEvent -FilterHashtable @{ LogName = 'Application'; StartTime = $started } -ErrorAction SilentlyContinue |
             Where-Object { $_.Message -like '*KeepTheDiffWidgetProvider*' })
-          $crashes | ForEach-Object { Write-Host "::error::[$($_.ProviderName)] $(($_.Message -split "`n" | Select-Object -First 8) -join ' | ')" }
-          if ($crashes) { exit 1 }
+          $crashes | ForEach-Object { "[$($_.ProviderName)] $($_.Message)" } | Out-File -Append -Encoding utf8 "$env:RUNNER_TEMP\private.log"
+          if ($crashes) { Write-Host "::error::The provider crashed ($($crashes.Count) event(s)); details are in the encrypted log"; exit 1 }
           [void][Runtime.InteropServices.Marshal]::ReleaseComObject($object)
           Stop-Process -Id $procs[0].Id -Force
           Write-Host "ok: the class activates, the provider starts from the install with the package identity and stays up"
@@ -260,10 +257,10 @@ jobs:
           In-Package $provider "--check-manager `"$manager`""
           $deadline = (Get-Date).AddSeconds(30); while (-not (Test-Path $manager) -and (Get-Date) -lt $deadline) { Start-Sleep 1 }
           $inPackage = if (Test-Path $manager) { Get-Content $manager -Raw } else { '<no answer>' }
-          Write-Host "in the package:`n$inPackage"
+          "in the package:`n$inPackage" | Out-File -Append -Encoding utf8 "$env:RUNNER_TEMP\private.log"
           $direct = "$env:OUT\check-manager-direct.txt"
           Start-Process $provider -ArgumentList "--check-manager", "`"$direct`"" -Wait
-          Write-Host "outside it:`n$(Get-Content $direct -Raw)"
+          "outside it:`n$(Get-Content $direct -Raw)" | Out-File -Append -Encoding utf8 "$env:RUNNER_TEMP\private.log"
           if ($inPackage -notmatch 'WidgetUpdateRequestOptions: ok') { $failures += "The Widgets runtime DLL's classes do not activate inside the package" }
 
           Write-Host "==> Log a Diff with the app closed, from a provider started with -PreventBreakaway"
@@ -309,15 +306,16 @@ jobs:
           Get-ChildItem android/desktop/windows-widget/fixtures -Directory | ForEach-Object { $cases[$_.Name] = $_.FullName }
           foreach ($name in $cases.Keys) {
             $p = Start-Process $provider -ArgumentList "--dump-cards", "`"$($cases[$name])`"", "`"$cards\$name`"" -Wait -PassThru
-            if ($p.ExitCode -ne 0) { throw "--dump-cards $name exited $($p.ExitCode)" }
+            "dumping cards: $name" | Out-File -Append -Encoding utf8 "$env:RUNNER_TEMP\private.log"
+            if ($p.ExitCode -ne 0) { throw "--dump-cards exited $($p.ExitCode); the case is named in the encrypted log" }
             foreach ($w in "ThisWeek", "Goal", "LogADiff") {
               foreach ($kind in "template", "data") {
                 $file = "$cards\$name\$w.$kind.json"
-                if (-not (Test-Path $file)) { throw "No $file" }
+                if (-not (Test-Path $file)) { throw "A card file is missing; the case is named in the encrypted log" }
                 $null = Get-Content $file -Raw | ConvertFrom-Json
               }
             }
-            Write-Host "${name}: This Week is '$(((Get-Content "$cards\$name\ThisWeek.data.json" -Raw) | ConvertFrom-Json).state)'"
+            Add-Content "$env:RUNNER_TEMP\private.log" "${name}: This Week is '$(((Get-Content "$cards\$name\ThisWeek.data.json" -Raw) | ConvertFrom-Json).state)'"
           }
           # The app on this runner is free, so its own widget.json must say Premium unlocks the widget.
           $state = ((Get-Content "$cards\installed-app\ThisWeek.data.json" -Raw) | ConvertFrom-Json).state
@@ -334,7 +332,7 @@ jobs:
           npm install --no-audit --no-fund adaptivecards@3 adaptivecards-templating@2 adaptive-expressions@4 playwright@1 | Out-Null
           if ($LASTEXITCODE -ne 0) { throw "npm install failed" }
           $env:CHROMIUM_PATH = "${env:ProgramFiles}\Google\Chrome\Application\chrome.exe"
-          node render-cards.mjs "$env:OUT\cards" "$env:OUT\png"
+          node render-cards.mjs "$env:OUT\cards" "$env:OUT\png" *>> "$env:RUNNER_TEMP\private.log"
           $code = $LASTEXITCODE
           Pop-Location
           if ($code -ne 0) { throw "The renderer reported problems" }

@@ -20,11 +20,10 @@ jobs:
     runs-on: windows-latest
     steps:
       - name: Check out the private source
-        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7
+        uses: none298-dotcom/keepthediff-installers/.github/actions/private-source@main
         with:
-          repository: none298-dotcom/keepthediff
           ref: ${{ inputs.source_ref }}
-          ssh-key: ${{ secrets.SOURCE_DEPLOY_KEY }}
+          key: ${{ secrets.SOURCE_DEPLOY_KEY }}
 
       - uses: actions/setup-java@b6effb05e454b25005698d916606bdc6ffcbf961 # v5
         with:
@@ -33,23 +32,25 @@ jobs:
             17
             21
 
-      # Output goes to a file so that no source text or assertion values reach the public log.
+      # This log is public. Build output and test names go to private.log, uploaded encrypted below.
       - name: Desktop test suite
-        working-directory: android
-        shell: bash
-        env:
-          ONLY: ${{ inputs.only }}
-        run: ./gradlew --no-daemon :desktop:test --continue ${ONLY:+--tests "*$ONLY"} > build.log 2>&1
-
-      - name: Report what ran
-        if: always()
+        id: tests
         working-directory: android
         shell: bash
         run: |
-          # Gradle's own failure summary only; compiler lines can carry source text.
-          grep -A6 'What went wrong' build.log | head -20 || true
-          python - <<'PY'
-          import glob, re, xml.etree.ElementTree as ET
+          # Read from the event file so a test class name is never echoed in the step header.
+          ONLY=$(jq -r '.inputs.only // ""' "$GITHUB_EVENT_PATH")
+          ./gradlew --no-daemon :desktop:test --continue ${ONLY:+--tests "*$ONLY"} >> "$RUNNER_TEMP/private.log" 2>&1
+
+      - name: Report pass or fail
+        if: always()
+        working-directory: android
+        shell: bash
+        env:
+          OUTCOME: ${{ steps.tests.outcome }}
+        run: |
+          python - >> "$RUNNER_TEMP/private.log" 2>&1 <<'PY' || true
+          import glob, xml.etree.ElementTree as ET
           total = failed = 0
           for path in glob.glob('desktop/build/test-results/test/TEST-*.xml'):
               root = ET.parse(path).getroot()
@@ -60,8 +61,15 @@ jobs:
                   if bad is not None:
                       failed += 1
                       print('FAILED', case.get('classname', '').split('.')[-1], '|', case.get('name'), '|', bad.get('type'))
-                      # Layout tests name the language, screen and width first. Only that label is printed, never the text after it.
-                      for label in sorted(set(re.findall(r'(?m)(?:^|: )([a-z]{2}(?:-[A-Z]{2})?(?: [a-z-]+)? \d{3,4}): ', bad.get('message') or '')))[:40]:
-                          print('   at', label)
+                      print((bad.get('message') or '')[:2000])
           print(f'desktop: {total} tests, {failed} failed')
           PY
+          if [ "$OUTCOME" = success ]; then echo "desktop tests: PASS"; else echo "desktop tests: FAIL (details are in the encrypted upload)"; fi
+
+      - uses: none298-dotcom/keepthediff-installers/.github/actions/encrypted-upload@main
+        if: always()
+        with:
+          name: private-log-windows-desktop-tests
+          path: |
+            ${{ runner.temp }}/private.log
+            android/desktop/build/test-results/test/*.xml

@@ -77,11 +77,10 @@ jobs:
       matrix: ${{ fromJSON(needs.languages.outputs.matrix) }}
     steps:
       - name: Check out the private source
-        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7
+        uses: none298-dotcom/keepthediff-installers/.github/actions/private-source@main
         with:
-          repository: none298-dotcom/keepthediff
           ref: ${{ inputs.source_ref }}
-          ssh-key: ${{ secrets.SOURCE_DEPLOY_KEY }}
+          key: ${{ secrets.SOURCE_DEPLOY_KEY }}
 
       # 17, not 21. `android/desktop/build.gradle.kts` declares `jvmToolchain(17)`, and Gradle will
       # not silently fall back to a newer JDK: it fails with "Cannot find a Java installation on your
@@ -133,7 +132,7 @@ jobs:
           # that gets skipped. It runs here instead, against the checked out source, so a capture
           # cannot be taken from a stale seed again. It only shifts the rows; it invents nothing.
           $seed = "tools/seed/windows/${{ matrix.code }}.json"
-          python tools/seed/refresh_windows_seed.py --apply --file $seed
+          python tools/seed/refresh_windows_seed.py --apply --file $seed *>> "$env:RUNNER_TEMP\private.log"
           $dir = Join-Path $env:LOCALAPPDATA 'KeepTheDiff'
           New-Item -ItemType Directory -Force -Path $dir | Out-Null
           Copy-Item $seed (Join-Path $dir 'state.json') -Force
@@ -157,7 +156,7 @@ jobs:
           Write-Host "preferences for this capture:"; Get-Content $prefs | ForEach-Object { Write-Host "  $_" }
           Write-Host "widget window placed at 1600,90 for the capture"
 
-      # Build FIRST, as its own step, with its log on screen.
+      # Build FIRST, as its own step. This log is public, so the Gradle output goes to private.log.
       #
       # The first attempt went straight to `run` with the output discarded by `Start-Process`, and
       # when no window appeared after eight minutes there was nothing to look at: the failure said
@@ -170,7 +169,7 @@ jobs:
         # Same `-PdevTools=true` as the run step below. Without it here, this step compiles the
         # source set WITHOUT the premium override and the run step reuses those classes, so the
         # flag on the run alone would silently do nothing.
-        run: .\gradlew.bat :desktop:classes -PdevTools=true --console=plain --no-daemon
+        run: .\gradlew.bat :desktop:classes -PdevTools=true --console=plain --no-daemon *>> "$env:RUNNER_TEMP\private.log"
 
       # The runner's desktop carries shortcut icons, and they showed at the edge of every capture
       # (the window shot's invisible resize border and the whole-desktop widget shot). A store image
@@ -239,11 +238,10 @@ jobs:
               if ($proc.HasExited) { break }
             }
             if (-not $window) {
-              Write-Host "--- gradle stdout ---"; Get-Content $log -Tail 60 -EA SilentlyContinue
-              Write-Host "--- gradle stderr ---"; Get-Content "$log.err" -Tail 40 -EA SilentlyContinue
-              Write-Host "--- processes with windows ---"
+              "--- $screen: gradle stdout, stderr and windows ---" | Out-File -Append -Encoding utf8 "$env:RUNNER_TEMP\private.log"
+              Get-Content $log, "$log.err" -EA SilentlyContinue | Out-File -Append -Encoding utf8 "$env:RUNNER_TEMP\private.log"
               Get-Process | Where-Object { $_.MainWindowTitle } |
-                Select-Object Id, ProcessName, MainWindowTitle | Format-Table | Out-String | Write-Host
+                Select-Object Id, ProcessName, MainWindowTitle | Format-Table | Out-String | Out-File -Append -Encoding utf8 "$env:RUNNER_TEMP\private.log"
               throw "window never appeared for '$screen' (gradle exited: $($proc.HasExited))"
             }
             # PARK THE CURSOR FIRST, because where it sits ends up in the picture.
@@ -381,3 +379,9 @@ jobs:
         with:
           name: windows-store-screenshots-${{ matrix.code }}
           path: shots/*
+
+      - uses: none298-dotcom/keepthediff-installers/.github/actions/encrypted-upload@main
+        if: always()
+        with:
+          name: private-log-windows-store-screenshots-${{ matrix.code }}
+          path: ${{ runner.temp }}/private.log

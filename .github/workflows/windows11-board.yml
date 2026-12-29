@@ -57,11 +57,10 @@ jobs:
       SOURCE_REF: ${{ inputs.source_ref || 'main' }}
     steps:
       - name: Check out the private source
-        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7
+        uses: none298-dotcom/keepthediff-installers/.github/actions/private-source@main
         with:
-          repository: none298-dotcom/keepthediff
           ref: ${{ env.SOURCE_REF }}
-          ssh-key: ${{ secrets.SOURCE_DEPLOY_KEY }}
+          key: ${{ secrets.SOURCE_DEPLOY_KEY }}
 
       - name: Record which commit is being verified
         shell: pwsh
@@ -140,13 +139,26 @@ jobs:
           # The fixture the cards are shown with, and its photo.
           Copy-Item android/desktop/windows-widget/fixtures/ready "$env:RUNNER_TEMP\ship\ready" -Recurse
           Write-Host "installer: $([math]::Round($installer.Length / 1MB, 1)) MB"
-          Get-ChildItem "$env:RUNNER_TEMP\ship" -Recurse -File | ForEach-Object { "  $($_.Name)" }
+
+      # The board job needs these files and artifacts here are public, so they travel encrypted. The
+      # Mac-only key would lock the board job out too, so both jobs derive a passphrase from a secret.
+      - name: Encrypt the hand-over to the board job
+        shell: bash
+        env:
+          SECRET: ${{ secrets.SOURCE_DEPLOY_KEY }}
+        run: |
+          set -euo pipefail
+          tmp=$(cygpath -u "$RUNNER_TEMP")
+          export GNUPGHOME=$(mktemp -d)
+          tar -C "$tmp" -cf "$tmp/ship.tar" ship
+          printf '%s' "$SECRET" | tr -d '\r' | sha256sum | cut -d' ' -f1 |
+            gpg --batch --quiet --pinentry-mode loopback --passphrase-fd 0 --symmetric --cipher-algo AES256 --output "$tmp/ship.tar.gpg" "$tmp/ship.tar"
 
       - uses: actions/upload-artifact@043fb46d1a93c77aae656e7c1c64a875d1fc6a0a # v7
         with:
           name: shipping-build
-          path: ${{ runner.temp }}\ship
-          retention-days: 3
+          path: ${{ runner.temp }}\ship.tar.gpg
+          retention-days: 1
 
       # Build and test output names private source files, so it goes to a file that leaves the runner only encrypted.
       - uses: none298-dotcom/keepthediff-installers/.github/actions/encrypted-upload@main
@@ -169,7 +181,18 @@ jobs:
       - uses: actions/download-artifact@37930b1c2abaa49bbe596cd826c3c89aef350131 # v7
         with:
           name: shipping-build
-          path: ship
+          path: handover
+
+      - name: Decrypt the hand-over from the build job
+        shell: bash
+        env:
+          SECRET: ${{ secrets.SOURCE_DEPLOY_KEY }}
+        run: |
+          set -euo pipefail
+          export GNUPGHOME=$(mktemp -d)
+          printf '%s' "$SECRET" | tr -d '\r' | sha256sum | cut -d' ' -f1 |
+            gpg --batch --quiet --pinentry-mode loopback --passphrase-fd 0 --decrypt --output handover/ship.tar handover/ship.tar.gpg
+          tar -xf handover/ship.tar
 
       - name: What this machine is
         shell: powershell
@@ -214,7 +237,6 @@ jobs:
           while (-not $pkg -and (Get-Date) -lt $deadline) { Start-Sleep 3; $pkg = Get-AppxPackage -Name $env:PACKAGE_NAME }
           $data = "$env:LOCALAPPDATA\KeepTheDiff"
           if (-not $pkg) {
-            if (Test-Path "$data\widget-registration.log") { Get-Content "$data\widget-registration.log" | Write-Host }
             throw "The app did not register the widget package within 240 s of launching (x64 under ARM emulation)"
           }
           Write-Host "registered by the app: $($pkg.PackageFullName)"
@@ -236,7 +258,6 @@ jobs:
           Get-Process "Keep the Diff" -ErrorAction SilentlyContinue | Stop-Process -Force
           Start-Sleep 5
           Copy-Item "$env:SHIP\ready\*" "${{ steps.app.outputs.data }}" -Force
-          Get-Content "${{ steps.app.outputs.data }}\widget.json" | Write-Host
 
       # DOES THE OPERATING SYSTEM SEE THE WIDGETS, separately from whether the board offers them.
       # Run 35495916012 got all the way to a loaded picker that listed six widgets, none of them
@@ -300,7 +321,7 @@ jobs:
           Get-WinEvent -LogName Application -MaxEvents 80 -ErrorAction SilentlyContinue |
             Select-Object TimeCreated, ProviderName, Id, Message | Format-List | Out-File "$env:OUT\application-log.txt"
 
-      - uses: actions/upload-artifact@043fb46d1a93c77aae656e7c1c64a875d1fc6a0a # v7
+      - uses: none298-dotcom/keepthediff-installers/.github/actions/encrypted-upload@main
         if: always()
         with:
           name: windows11-board-proof

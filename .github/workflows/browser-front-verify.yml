@@ -19,11 +19,10 @@ jobs:
   windows:
     runs-on: windows-latest
     steps:
-      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7
+      - uses: none298-dotcom/keepthediff-installers/.github/actions/private-source@main
         with:
-          repository: none298-dotcom/keepthediff
           ref: ${{ inputs.source_ref }}
-          ssh-key: ${{ secrets.SOURCE_DEPLOY_KEY }}
+          key: ${{ secrets.SOURCE_DEPLOY_KEY }}
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7
         with:
           path: ci
@@ -67,11 +66,10 @@ jobs:
         mode: [tools, notools]
     runs-on: ${{ matrix.os }}
     steps:
-      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7
+      - uses: none298-dotcom/keepthediff-installers/.github/actions/private-source@main
         with:
-          repository: none298-dotcom/keepthediff
           ref: ${{ inputs.source_ref }}
-          ssh-key: ${{ secrets.SOURCE_DEPLOY_KEY }}
+          key: ${{ secrets.SOURCE_DEPLOY_KEY }}
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7
         with:
           path: ci

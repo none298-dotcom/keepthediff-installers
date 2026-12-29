@@ -60,7 +60,7 @@ rm -f "$OUT/in.fifo"; mkfifo "$OUT/in.fifo"
 "$HELPER" --parent "$PX,$PY,$PW,$PH,$PT" < "$OUT/in.fifo" > "$OUT/out.txt" 2> "$OUT/err.txt" & HP=$!
 exec 3> "$OUT/in.fifo"
 printf '%s\n' "$URL" "title=Keep the Diff" "close=Close" "note=Payment by Stripe" "start" >&3
-wait_for "$OUT/out.txt" READY 60 || { cat "$OUT/err.txt" | head -20; fail "the window never said READY"; }
+wait_for "$OUT/out.txt" READY 60 || { fail "the window never said READY"; }
 XID=$(awk '/^READY/{print $2}' "$OUT/out.txt")
 note "READY, window id $XID"
 sleep "$LOAD"

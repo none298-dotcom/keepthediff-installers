@@ -117,11 +117,10 @@ jobs:
       # workspace, which is destroyed with the VM, using a deploy key that has
       # read access to that one private repo and nothing else.
       - name: Check out the private source
-        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7
+        uses: none298-dotcom/keepthediff-installers/.github/actions/private-source@main
         with:
-          repository: none298-dotcom/keepthediff
           ref: ${{ inputs.source_ref }}
-          ssh-key: ${{ secrets.SOURCE_DEPLOY_KEY }}
+          key: ${{ secrets.SOURCE_DEPLOY_KEY }}
 
       # Second, and into a subdirectory, because the checkout above owns the
       # workspace root and cleans it. This is where the verification scripts
@@ -671,7 +670,7 @@ jobs:
           while (-not $pkg -and (Get-Date) -lt $deadline) { $pkg = Get-AppxPackage -Name LittleBirdTradingLLC.KeepTheDiff.Widgets; if (-not $pkg) { Start-Sleep 3 } }
           if ($pkg) { Write-Host "widget package registered by the app: $($pkg.PackageFullName)"; exit 0 }
           $log = "$env:LOCALAPPDATA\KeepTheDiff\widget-registration.log"
-          if (Test-Path $log) { Get-Content $log | Write-Host }
+          if (Test-Path $log) { Get-Content $log | Out-File -Append -Encoding utf8 "$env:RUNNER_TEMP\private.log" }
           if (-not $wired) { Write-Host "::warning::Main.kt does not call WidgetPackageRegistration.registerInBackground() yet, so the widgets are shipped but never registered."; exit 0 }
           if ("${{ env.AZURE_CLIENT_ID }}" -eq "") { Write-Host "::warning::Not registered, as expected for an unsigned MSIX."; exit 0 }
           Write-Host "::error::The installed app did not register its widget package within 120 s."
@@ -737,7 +736,7 @@ jobs:
             if (-not $found) { Start-Sleep 3 }
           }
           $log = "$env:LOCALAPPDATA\KeepTheDiff\jumplist.log"
-          if (Test-Path $log) { Write-Host "jumplist.log:"; Get-Content $log | Write-Host }
+          if (Test-Path $log) { "jumplist.log:" | Out-File -Append -Encoding utf8 "$env:RUNNER_TEMP\private.log"; Get-Content $log | Out-File -Append -Encoding utf8 "$env:RUNNER_TEMP\private.log" }
           if (-not $found) {
             if (Test-Path $dir) {
               foreach ($f in Get-ChildItem $dir) {

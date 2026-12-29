@@ -36,11 +36,10 @@ jobs:
     runs-on: ubuntu-latest
     steps:
       - name: Check out the private source
-        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7
+        uses: none298-dotcom/keepthediff-installers/.github/actions/private-source@main
         with:
-          repository: none298-dotcom/keepthediff
           ref: ${{ inputs.source_ref || 'main' }}
-          ssh-key: ${{ secrets.SOURCE_DEPLOY_KEY }}
+          key: ${{ secrets.SOURCE_DEPLOY_KEY }}
 
       - name: Record exactly which commit is being verified
         run: |
@@ -85,11 +84,10 @@ jobs:
     runs-on: macos-latest
     steps:
       - name: Check out the private source
-        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7
+        uses: none298-dotcom/keepthediff-installers/.github/actions/private-source@main
         with:
-          repository: none298-dotcom/keepthediff
           ref: ${{ inputs.source_ref || 'main' }}
-          ssh-key: ${{ secrets.SOURCE_DEPLOY_KEY }}
+          key: ${{ secrets.SOURCE_DEPLOY_KEY }}
 
       - name: Record exactly which commit is being verified
         run: echo "verifying $(git rev-parse HEAD)"
@@ -109,7 +107,7 @@ jobs:
           after=$(shasum -a 256 fixtures/domain-conformance.json | cut -d' ' -f1)
           if [ "$before" != "$after" ]; then
             echo "::error::The committed fixture does not match what the generator produces."
-            git --no-pager diff --stat fixtures/domain-conformance.json
+            git --no-pager diff --stat fixtures/domain-conformance.json >> "$RUNNER_TEMP/private.log"
             exit 1
           fi
           echo "fixture byte-deterministic: $after"
